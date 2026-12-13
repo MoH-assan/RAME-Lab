@@ -1,0 +1,3 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Course activities</title><a href="../../Labs/index.html">Home</a><script>const routes = {"#lab-brakecost":"brake-costs.html","#lab-first-failure":"quality-activities.html#lab-first-failure","#lab-fleet-reliability":"quality-activities.html#lab-fleet-reliability","#lab-fleet-distribution":"quality-activities.html#lab-fleet-distribution","#lab-fleet-combined":"quality-activities.html#lab-fleet-combined","#lab-brake-case":"brake-costs.html"};
+const slide = /^#slide-([1-9][0-9]*)$/.exec(location.hash);
+location.replace(slide ? "../../Labs/../Slides/Recast/01_Quality.pdf#page=" + slide[1] : "../../Labs/" + (routes[location.hash] || "index.html"));</script></html>
