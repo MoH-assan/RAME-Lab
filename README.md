@@ -1,4 +1,6 @@
-# Reliability and Asset Management Engineering
+# RAME Lab
+
+**Reliability and Asset Management Engineering**
 
 Developed by Mohamed Hassan for MIE1721H · 2026
 
