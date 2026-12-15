@@ -2,7 +2,9 @@
 
 **Reliability and Asset Management Engineering**
 
-Developed by Mohamed Hassan for MIE1721H · 2026
+MIE1721H lectures and labs created by Mohamed Abubakr Hassan · 2026
+
+The lectures are based on and inspired by Janet Lam’s slides for MIE469H1, Reliability and Maintainability Engineering (Winter 2026).
 
 <p align="center">
   <img src="Labs/media/course-map.png" width="560" alt="Reliability, maintainability, availability, breakdown, cost, downtime, maintenance, AI and sensors.">
