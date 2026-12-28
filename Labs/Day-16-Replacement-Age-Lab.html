@@ -110,11 +110,12 @@
   </section>
   <section class="panel discussion" aria-labelledby="discussion-heading">
     <h2 id="discussion-heading">Break questions · Predict without calculating</h2>
-    <p>For each change, predict whether the least-cost interval gets longer, gets shorter, or stays the same. Then <a href="#inputs-heading">use the sliders</a> to check the first two predictions. Reset to the lecture example before each trial.</p>
+    <p>Predict what happens to the least-cost interval. Then <a href="#inputs-heading">use the sliders</a> to check the first two predictions. Reset to the lecture example before each trial.</p>
     <ol>
       <li><strong>Higher fixed replacement cost.</strong> Raise the replacement cost from $21 to $30. Keep the operating cost settings fixed and follow the horizontal guide at exponent 3.</li>
       <li><strong>Higher running cost.</strong> Raise the operating cost coefficient from 1 to 2, keeping the price and exponent fixed. Then reset and raise the exponent from 3 to 4 at $21 to see what happens as you move up the vertical guide.</li>
       <li><strong>Flat charge for each operating hour.</strong> Suppose running the filter costs an extra $3 for every hour it operates. How does that change the total cost curve? Does the least-cost interval move? <a href="#extended-costs">Test it with instantaneous replacement.</a></li>
+      <li><strong>A flat running cost at every age.</strong> A filter costs $3 per operating hour at every age and $21 to replace. Replacement is instantaneous, and the filter always reaches the planned age. Which interval minimizes the cost per operating hour?</li>
     </ol>
     <details>
       <summary>Reveal the answers</summary>
@@ -122,12 +123,13 @@
         <li><strong>Longer.</strong> The least-cost interval rises from 1.63 h to 1.78 h. A longer run spreads the larger fixed replacement cost over more hours.</li>
         <li><strong>Shorter.</strong> Doubling the operating cost coefficient moves the minimum from 1.63 h to 1.37 h. The dot stays in place and the contour lines shift. Raising the exponent from 3 to 4 at the lecture settings moves the dot up and the minimum drops to 1.39 h.</li>
         <li><strong>Same interval with instantaneous replacement.</strong> Every interval costs the same extra $3 per operating hour. The total-cost curve shifts up by $3/h and reaches its minimum at the same interval.</li>
+        <li><strong>No finite least-cost interval.</strong> The running cost remains $3/h. As the filter runs longer, the $21 replacement cost is spread over more hours. The total cost rate falls toward $3/h.</li>
       </ol>
     </details>
   </section>
   <section class="extra-costs" id="extended-costs" aria-labelledby="extra-costs-heading">
     <h2 id="extra-costs-heading">Extra costs and replacement downtime</h2>
-    <p>Use the replacement cost and running-cost settings above. Add the flat charge for each operating hour and the backup cost for each hour of replacement. Divide the full cycle cost by operating time plus replacement time.</p>
+    <p>Use the replacement and running-cost settings above. Divide the full cycle cost, including the extra operating and backup charges, by elapsed cycle length. The plot uses cycle length on the horizontal axis. Subtract replacement time to get the operating interval.</p>
     <div class="layout">
       <div class="panel">
         <div class="control">
@@ -154,13 +156,13 @@
         <svg id="extended-curves" viewBox="0 0 700 370" role="img" aria-label="Cost curves with extra operating charges and downtime"></svg>
         <table class="comparison">
           <thead>
-            <tr><th scope="col">Case</th><th scope="col">Least-cost interval</th><th scope="col">Minimum cost rate</th></tr>
+            <tr><th scope="col">Case</th><th scope="col">Cycle length at minimum</th><th scope="col">Operating interval at minimum</th><th scope="col">Minimum cost rate</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row" class="legend"><span class="reference">Original</span></th><td><output id="base-age"></output></td><td><output id="base-rate"></output></td></tr>
-            <tr><th scope="row" class="legend"><span class="running">Flat charge only</span></th><td><output id="hourly-age"></output></td><td><output id="hourly-rate"></output></td></tr>
-            <tr><th scope="row" class="legend"><span class="capital">Flat charge and downtime</span></th><td><output id="downtime-age"></output></td><td><output id="downtime-rate"></output></td></tr>
-            <tr><th scope="row" class="legend"><span>All selected costs</span></th><td><output id="selected-age"></output></td><td><output id="selected-rate"></output></td></tr>
+            <tr><th scope="row" class="legend"><span class="reference">Original</span></th><td><output id="base-cycle"></output></td><td><output id="base-age"></output></td><td><output id="base-rate"></output></td></tr>
+            <tr><th scope="row" class="legend"><span class="running">Flat charge only</span></th><td><output id="hourly-cycle"></output></td><td><output id="hourly-age"></output></td><td><output id="hourly-rate"></output></td></tr>
+            <tr><th scope="row" class="legend"><span class="capital">Flat charge and downtime</span></th><td><output id="downtime-cycle"></output></td><td><output id="downtime-age"></output></td><td><output id="downtime-rate"></output></td></tr>
+            <tr><th scope="row" class="legend"><span>All selected costs</span></th><td><output id="selected-cycle"></output></td><td><output id="selected-age"></output></td><td><output id="selected-rate"></output></td></tr>
           </tbody>
         </table>
         <p class="help" id="cycle-additions" style="margin-top: .65rem"></p>
@@ -202,11 +204,11 @@
     return (replacement / (coefficient * exponent)) ** (1 / (exponent + 1));
   }
 
-  function drawCostPlot(chart, curves, minima, axisLabel) {
-    const ages = minima.map(point => point.age);
-    const minAge = 0.55 * Math.min(...ages);
-    const maxAge = 1.65 * Math.max(...ages);
-    const x = age => 78 + 596 * (age - minAge) / (maxAge - minAge);
+  function drawCostPlot(chart, curves, minima, yLabel, xLabel = "Replacement interval (h)") {
+    const times = minima.map(point => point.time);
+    const minTime = 0.55 * Math.min(...times);
+    const maxTime = 1.65 * Math.max(...times);
+    const x = time => 78 + 596 * (time - minTime) / (maxTime - minTime);
     const y = value => 307 - 285 * value / 70;
     const clipId = chart.id + "-plot-area";
     let marks = '<defs><clipPath id="' + clipId + '"><rect x="78" y="22" width="596" height="285"/></clipPath></defs>';
@@ -216,23 +218,24 @@
       marks += '<text class="cost-tick" x="67" y="' + (yy + 5) + '" text-anchor="end">' + value + '</text>';
     }
     for (let tick = 0; tick <= 5; tick += 1) {
-      const age = minAge + (maxAge - minAge) * tick / 5;
-      marks += '<text x="' + x(age) + '" y="329" text-anchor="middle">' + age.toFixed(2) + '</text>';
+      const time = minTime + (maxTime - minTime) * tick / 5;
+      marks += '<text x="' + x(time) + '" y="329" text-anchor="middle">' + time.toFixed(2) + '</text>';
     }
     marks += '<path d="M78 22V307H674" fill="none" stroke="#43556a"/>';
-    marks += '<text x="376" y="358" text-anchor="middle">Replacement interval (h)</text>';
-    marks += '<text transform="translate(21 165) rotate(-90)" text-anchor="middle">' + axisLabel + '</text>';
+    marks += '<text x="376" y="358" text-anchor="middle">' + xLabel + '</text>';
+    marks += '<text transform="translate(21 165) rotate(-90)" text-anchor="middle">' + yLabel + '</text>';
     marks += '<g clip-path="url(#' + clipId + ')">';
-    for (const { rate, color, dash } of curves) {
+    for (const { rate, color, dash, startAt = 0 } of curves) {
+      const start = Math.max(minTime, startAt);
       const points = Array.from({ length: 241 }, (_, i) => {
-        const age = minAge + (maxAge - minAge) * i / 240;
-        return x(age).toFixed(2) + "," + y(rate(age)).toFixed(2);
+        const time = start + (maxTime - start) * i / 240;
+        return x(time).toFixed(2) + "," + y(rate(time)).toFixed(2);
       });
       marks += '<polyline fill="none" stroke="' + color + '" stroke-width="3" ' +
         'stroke-dasharray="' + dash + '" points="' + points.join(" ") + '"/>';
     }
-    for (const { age, value, color, ring } of minima) {
-      marks += '<circle cx="' + x(age) + '" cy="' + y(value) +
+    for (const { time, value, color, ring } of minima) {
+      marks += '<circle cx="' + x(time) + '" cy="' + y(value) +
         '" r="' + (ring ? 7 : 5) + '" stroke="' + (ring ? color : "white") +
         '" stroke-width="1.5" fill="' + (ring ? "white" : color) + '"/>';
     }
@@ -251,8 +254,8 @@
       { rate: age => cost(age, selected), color: "var(--blue)", dash: "" }
     ];
     const minima = [
-      { age: referenceAge, value: cost(referenceAge, reference), color: "var(--muted)", ring: true },
-      { age: selectedAge, value: minimum, color: "var(--blue)" }
+      { time: referenceAge, value: cost(referenceAge, reference), color: "var(--muted)", ring: true },
+      { time: selectedAge, value: minimum, color: "var(--blue)" }
     ];
     drawCostPlot(chart, curves, minima, "Cost per operating hour ($/h)");
     chart.setAttribute("aria-label", "Total, capital and running costs per operating hour. Selected minimum at " +
@@ -286,27 +289,30 @@
     byId("downtime-value").value = downtime.toFixed(2) + " h";
     byId("backupRate-value").value = "$" + backupRate + "/h";
     const scenarios = [
-      { id: "base", values: [0, 0, 0], color: "var(--muted)", dash: "9 6" },
-      { id: "hourly", values: [hourlyCharge, 0, 0], color: "var(--orange)", dash: "2 4" },
-      { id: "downtime", values: [hourlyCharge, downtime, 0], color: "var(--teal)", dash: "6 4" },
-      { id: "selected", values: [hourlyCharge, downtime, backupRate], color: "var(--blue)", dash: "" }
+      { id: "base", charge: 0, replacementTime: 0, backup: 0, color: "var(--muted)", dash: "9 6" },
+      { id: "hourly", charge: hourlyCharge, replacementTime: 0, backup: 0, color: "var(--orange)", dash: "2 4" },
+      { id: "downtime", charge: hourlyCharge, replacementTime: downtime, backup: 0, color: "var(--teal)", dash: "6 4" },
+      { id: "selected", charge: hourlyCharge, replacementTime: downtime, backup: backupRate, color: "var(--blue)", dash: "" }
     ];
     const curves = [];
     const minima = [];
-    for (const { id, values, color, dash } of scenarios) {
-      const rate = age => elapsedCost(age, model, ...values);
-      const age = optimalElapsedAge(model, ...values);
-      const value = rate(age);
-      curves.push({ rate, color, dash });
-      minima.push({ age, value, color, ring: id === "base" });
+    for (const { id, charge, replacementTime, backup, color, dash } of scenarios) {
+      const rate = cycle => elapsedCost(cycle - replacementTime, model, charge, replacementTime, backup);
+      const age = optimalElapsedAge(model, charge, replacementTime, backup);
+      const cycle = age + replacementTime;
+      const value = rate(cycle);
+      curves.push({ rate, color, dash, startAt: replacementTime });
+      minima.push({ time: cycle, value, color, ring: id === "base" });
+      byId(id + "-cycle").value = cycle.toFixed(2) + " h";
       byId(id + "-age").value = age.toFixed(2) + " h";
       byId(id + "-rate").value = "$" + value.toFixed(2) + "/h";
     }
     const chart = byId("extended-curves");
-    drawCostPlot(chart, curves, minima, "Cost per elapsed hour ($/h)");
+    drawCostPlot(chart, curves, minima, "Cost per elapsed hour ($/h)", "Elapsed cycle length (h)");
     chart.setAttribute("aria-label", "Comparison of the original and extended cost curves. " +
       "With all selected costs, the minimum is " + byId("selected-rate").value +
-      " at " + byId("selected-age").value + ".");
+      " at a cycle length of " + byId("selected-cycle").value +
+      " and an operating interval of " + byId("selected-age").value + ".");
     byId("cycle-additions").textContent = "The backup adds $" + (backupRate * downtime).toFixed(2) +
       " per cycle. The extra operating charge adds $" + hourlyCharge + " for each hour the filter runs.";
   }
