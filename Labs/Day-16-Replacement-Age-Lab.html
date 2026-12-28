@@ -48,7 +48,8 @@
   .comparison .legend { display: table-cell; }
   .comparison td output { font-weight: 650; }
   .cost-axis { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; margin-bottom: .5rem; }
-  .cost-axis select { color: var(--ink); background: white; border: 1px solid var(--line); border-radius: .3rem; font: inherit; padding: .25rem .4rem; }
+  .cost-axis select, .control select { color: var(--ink); background: white; border: 1px solid var(--line); border-radius: .3rem; font: inherit; padding: .25rem .4rem; }
+  .control select { width: 100%; margin: .3rem 0; }
   @media (max-width: 46rem) {
     .layout { grid-template-columns: 1fr; }
     .axis-text { font-size: 20px; }
@@ -140,17 +141,25 @@
         </div>
         <div class="control">
           <label for="downtime">Replacement time <output id="downtime-value" for="downtime">0.00 h</output></label>
-          <input id="downtime" type="range" min="0" max="0.75" step="0.05" value="0">
+          <input id="downtime" type="range" min="0" max="1.50" step="0.05" value="0">
         </div>
         <div class="control">
-          <label for="backupRate">Backup cost during replacement <output id="backupRate-value" for="backupRate">$0/h</output></label>
+          <label for="backup-model">Backup cost per change</label>
+          <select id="backup-model">
+            <option value="nonlinear" selected>30 × (replacement time)⁶</option>
+            <option value="none">No backup charge</option>
+            <option value="hourly">Flat hourly backup rate</option>
+          </select>
+        </div>
+        <div class="control" id="hourly-backup-control" hidden>
+          <label for="backupRate">Hourly backup rate <output id="backupRate-value" for="backupRate">$0/h</output></label>
           <input id="backupRate" type="range" min="0" max="1000" step="1" value="0">
         </div>
         <button type="button" id="reset-extras">Reset extra costs and time</button>
         <ol class="help">
           <li>Set the extra charge to $3/h with replacement time at zero. Does the minimum move?</li>
-          <li>Reset, then increase replacement time to 0.50 h with backup cost at zero. Where does the minimum go?</li>
-          <li>Keep replacement time at 0.50 h. Compare backup at $30/h and $1,000/h with instantaneous replacement. Use the 0–400 cost axis for $1,000/h. Why does a higher charge per change favour a longer run?</li>
+          <li>Reset and set replacement time to 1 h. Compare instantaneous replacement, downtime without a backup charge, and downtime with a $30 backup charge.</li>
+          <li>With the sixth-power cost, compare a 0.50 h and a 1.50 h change. Choose the 0–200 cost axis to see both minima. How do the least-cost cycle and operating interval change?</li>
         </ol>
       </div>
       <div class="panel">
@@ -159,21 +168,24 @@
           <label for="extended-axis">Cost axis ($/h)</label>
           <select id="extended-axis">
             <option value="80">0–80</option>
+            <option value="200">0–200</option>
             <option value="400">0–400</option>
+            <option value="600">0–600</option>
           </select>
         </div>
         <svg id="extended-curves" viewBox="0 0 700 370" role="img" aria-label="Cost curves with extra operating charges and downtime"></svg>
         <table class="comparison">
           <thead>
-            <tr><th scope="col">Case</th><th scope="col">Cycle length at minimum</th><th scope="col">Operating interval at minimum</th><th scope="col">Minimum cost rate</th></tr>
+            <tr><th scope="col">Case</th><th scope="col">Least-cost cycle length</th><th scope="col">Least-cost operating interval</th><th scope="col">Lowest cost rate</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row" class="legend"><span class="reference">Original</span></th><td><output id="base-cycle"></output></td><td><output id="base-age"></output></td><td><output id="base-rate"></output></td></tr>
+            <tr><th scope="row" class="legend"><span class="reference">Instantaneous baseline</span></th><td><output id="base-cycle"></output></td><td><output id="base-age"></output></td><td><output id="base-rate"></output></td></tr>
             <tr><th scope="row" class="legend"><span class="running">Flat charge only</span></th><td><output id="hourly-cycle"></output></td><td><output id="hourly-age"></output></td><td><output id="hourly-rate"></output></td></tr>
             <tr><th scope="row" class="legend"><span class="capital">Flat charge and downtime</span></th><td><output id="downtime-cycle"></output></td><td><output id="downtime-age"></output></td><td><output id="downtime-rate"></output></td></tr>
             <tr><th scope="row" class="legend"><span>All selected costs</span></th><td><output id="selected-cycle"></output></td><td><output id="selected-age"></output></td><td><output id="selected-rate"></output></td></tr>
           </tbody>
         </table>
+        <p class="help" id="zero-run-limit" hidden>Arrows show the limiting values as the operating interval approaches 0 h. There is no positive operating interval that attains this rate.</p>
         <p class="help" id="cycle-additions" style="margin-top: .65rem"></p>
         <p class="help">The graph minimizes cost per elapsed hour before applying an availability requirement.</p>
       </div>
@@ -185,6 +197,7 @@
   const reference = { replacement: 21, coefficient: 1, exponent: 3 };
   const controls = Object.keys(reference).map(byId);
   const extraControls = ["hourlyCharge", "downtime", "backupRate"].map(byId);
+  const backupModel = byId("backup-model");
   const contourLevels = [
     { age: 1, color: "#c5dced" }, { age: 1.5, color: "#99c5e0" },
     { age: 2, color: "#77b1d1" }, { age: 3, color: "#a7c7bc" },
@@ -221,7 +234,7 @@
     const y = value => 307 - 285 * value / maxRate;
     const clipId = chart.id + "-plot-area";
     let marks = '<defs><clipPath id="' + clipId + '"><rect x="78" y="22" width="596" height="285"/></clipPath></defs>';
-    const rateStep = maxRate === 400 ? 50 : 10;
+    const rateStep = { 70: 10, 80: 10, 200: 25, 400: 50, 600: 100 }[maxRate];
     for (let value = 0; value <= maxRate; value += rateStep) {
       const yy = y(value);
       marks += '<path d="M78 ' + yy + 'H674" stroke="#d6e1ec"/>';
@@ -272,16 +285,17 @@
       selectedAge.toFixed(2) + " hours and $" + minimum.toFixed(2) + " per operating hour.");
   }
 
-  function elapsedCost(age, model, hourlyCharge, downtime, backupRate) {
-    const cycleCost = model.replacement + (runningCost(age, model) + hourlyCharge) * age + backupRate * downtime;
+  function elapsedCost(age, model, hourlyCharge, downtime, backupCost) {
+    const cycleCost = model.replacement + (runningCost(age, model) + hourlyCharge) * age + backupCost;
     return cycleCost / (age + downtime);
   }
 
-  function optimalElapsedAge(model, hourlyCharge, downtime, backupRate) {
+  function optimalElapsedAge(model, hourlyCharge, downtime, backupCost) {
     if (downtime === 0) return optimalAge(model);
     const { replacement, coefficient, exponent } = model;
-    const balance = replacement + (backupRate - hourlyCharge) * downtime;
-    // The slider ranges keep the balance positive. The derivative changes sign once.
+    const balance = replacement + backupCost - hourlyCharge * downtime;
+    // A nonpositive balance gives a limiting cost rate at zero operating time.
+    if (balance <= 0) return 0;
     let lower = 0;
     let upper = (balance / (coefficient * exponent)) ** (1 / (exponent + 1));
     for (let step = 0; step < 40; step += 1) {
@@ -295,6 +309,9 @@
 
   function drawExtendedCosts(model) {
     const [hourlyCharge, downtime, backupRate] = extraControls.map(control => Number(control.value));
+    const backupCosts = { nonlinear: 30 * downtime ** 6, none: 0, hourly: backupRate * downtime };
+    const backupCost = backupCosts[backupModel.value];
+    byId("hourly-backup-control").hidden = backupModel.value !== "hourly";
     byId("hourlyCharge-value").value = "$" + hourlyCharge + "/h";
     byId("downtime-value").value = downtime.toFixed(2) + " h";
     byId("backupRate-value").value = "$" + backupRate + "/h";
@@ -302,7 +319,7 @@
       { id: "base", charge: 0, replacementTime: 0, backup: 0, color: "var(--muted)", dash: "9 6" },
       { id: "hourly", charge: hourlyCharge, replacementTime: 0, backup: 0, color: "var(--orange)", dash: "2 4" },
       { id: "downtime", charge: hourlyCharge, replacementTime: downtime, backup: 0, color: "var(--teal)", dash: "6 4" },
-      { id: "selected", charge: hourlyCharge, replacementTime: downtime, backup: backupRate, color: "var(--blue)", dash: "" }
+      { id: "selected", charge: hourlyCharge, replacementTime: downtime, backup: backupCost, color: "var(--blue)", dash: "" }
     ];
     const curves = [];
     const minima = [];
@@ -311,11 +328,13 @@
       const age = optimalElapsedAge(model, charge, replacementTime, backup);
       const cycle = age + replacementTime;
       const value = rate(cycle);
+      const limit = age === 0;
+      const prefix = limit ? "→ " : "";
       curves.push({ rate, color, dash, startAt: replacementTime });
-      minima.push({ time: cycle, value, color, ring: id === "base" });
-      byId(id + "-cycle").value = cycle.toFixed(2) + " h";
-      byId(id + "-age").value = age.toFixed(2) + " h";
-      byId(id + "-rate").value = "$" + value.toFixed(2) + "/h";
+      minima.push({ time: cycle, value, color, limit, ring: id === "base" || limit });
+      byId(id + "-cycle").value = prefix + cycle.toFixed(2) + " h";
+      byId(id + "-age").value = prefix + age.toFixed(2) + " h";
+      byId(id + "-rate").value = prefix + "$" + value.toFixed(2) + "/h";
     }
     const chart = byId("extended-curves");
     drawCostPlot(chart, curves, minima, {
@@ -323,11 +342,14 @@
       xLabel: "Elapsed cycle length (h)",
       maxRate: Number(byId("extended-axis").value)
     });
-    chart.setAttribute("aria-label", "Comparison of the original and extended cost curves. " +
-      "With all selected costs, the minimum is " + byId("selected-rate").value +
-      " at a cycle length of " + byId("selected-cycle").value +
-      " and an operating interval of " + byId("selected-age").value + ".");
-    byId("cycle-additions").textContent = "The backup adds $" + (backupRate * downtime).toFixed(2) +
+    const selected = minima.at(-1);
+    const result = selected.limit
+      ? "The selected cost rate approaches $" + selected.value.toFixed(2) + "/h as the operating interval approaches zero."
+      : "The selected minimum is $" + selected.value.toFixed(2) + "/h at a cycle length of " + selected.time.toFixed(2) +
+        " hours and an operating interval of " + byId("selected-age").value + ".";
+    chart.setAttribute("aria-label", "Comparison of the instantaneous and extended cost curves. " + result);
+    byId("zero-run-limit").hidden = !minima.some(point => point.limit);
+    byId("cycle-additions").textContent = "The backup adds $" + backupCost.toFixed(2) +
       " per cycle. The extra operating charge adds $" + hourlyCharge + " for each hour the filter runs.";
   }
 
@@ -410,9 +432,11 @@
     update();
   });
   extraControls.forEach(control => control.addEventListener("input", () => drawExtendedCosts(inputs())));
+  backupModel.addEventListener("change", () => drawExtendedCosts(inputs()));
   byId("extended-axis").addEventListener("change", () => drawExtendedCosts(inputs()));
   byId("reset-extras").addEventListener("click", () => {
     extraControls.forEach(control => { control.value = control.defaultValue; });
+    backupModel.value = "nonlinear";
     drawExtendedCosts(inputs());
   });
   const bands = [
