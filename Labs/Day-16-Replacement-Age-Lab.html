@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose a replacement interval | MIE1721H</title>
+<style>
+  :root { color-scheme: light; --blue: #2050a0; --teal: #15705a; --orange: #a65511; --muted: #647487; --ink: #20344b; --line: #c6d6e9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef2f7; color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-width: 76rem; margin: auto; padding: clamp(.75rem, 3vw, 2rem); }
+  h1, h2 { color: #183c71; line-height: 1.15; margin: 0 0 .65rem; }
+  h1 { font-size: clamp(1.9rem, 4vw, 3rem); }
+  h2 { font-size: 1.25rem; }
+  p { margin: 0 0 .8rem; }
+  .layout { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(0, 2.8fr); gap: 1rem; align-items: start; margin-top: 1.2rem; }
+  .panel { padding: 1rem; background: white; border: 1px solid var(--line); border-radius: .65rem; }
+  .control { margin: 0 0 1rem; }
+  label { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; font-weight: 650; }
+  output { color: var(--blue); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  input { width: 100%; accent-color: var(--blue); display: block; margin: .3rem 0; }
+  .help { font-size: .875rem; }
+  button { background: white; border: 1px solid var(--blue); border-radius: .3rem; color: var(--blue); font: inherit; padding: .3rem .65rem; cursor: pointer; }
+  :focus-visible { outline: 3px solid #c67722; outline-offset: 3px; }
+  .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: .8rem 0; }
+  .result { background: #f5f8fc; border: 1px solid var(--line); border-radius: .35rem; padding: .6rem .7rem; }
+  .result output { display: block; font-size: 1.35rem; font-weight: 700; }
+  svg { width: 100%; display: block; }
+  .axis-text { fill: var(--ink); font: 15px system-ui, sans-serif; }
+  .legend { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: .875rem; margin: .25rem 0; }
+  .legend span::before { display: inline-block; content: ""; width: 1.4rem; border-top: 3px solid var(--blue); margin: 0 .4rem .2rem 0; }
+  .legend .capital::before { border-color: var(--teal); border-top-style: dashed; }
+  .legend .running::before { border-color: var(--orange); border-top-style: dotted; }
+  .legend .reference::before { border-color: var(--muted); border-top-style: dashed; }
+  .capital { color: var(--teal); }
+  .running { color: var(--orange); }
+  .contour-panel, .discussion { margin-top: 1rem; }
+  .contour-figure { max-width: 51rem; margin: 0 auto; }
+  .contour-key { display: flex; flex-wrap: wrap; gap: .3rem .85rem; margin: .3rem 0; font-size: .875rem; }
+  .contour-key span { white-space: nowrap; }
+  .contour-key i { display: inline-block; width: .85rem; height: .85rem; border: 1px solid #43556a; margin: 0 .3rem -.07rem 0; }
+  summary { width: fit-content; cursor: pointer; color: var(--blue); font-weight: 650; }
+  details p { margin: .55rem 0 0; }
+  @media (max-width: 46rem) {
+    .layout { grid-template-columns: 1fr; }
+    .axis-text { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Choose a replacement interval</h1>
+  <p>Start with the Day 16 filter example. The filter reaches its planned replacement age and each change is instantaneous.</p>
+  <div class="layout">
+    <section class="panel" aria-labelledby="inputs-heading">
+      <h2 id="inputs-heading">Change the cost inputs</h2>
+      <div class="control">
+        <label for="replacement">Replacement cost <output id="replacement-value" for="replacement">$21</output></label>
+        <input id="replacement" type="range" min="5" max="60" step="1" value="21">
+      </div>
+      <div class="control">
+        <label for="coefficient">Operating cost coefficient <output id="coefficient-value" for="coefficient">1.00</output></label>
+        <input id="coefficient" type="range" min="0.25" max="4" step="0.05" value="1" aria-describedby="coefficient-help">
+        <p class="help" id="coefficient-help">Average operating cost per hour over a 1 h run.</p>
+      </div>
+      <div class="control">
+        <label for="exponent">Operating cost exponent <output id="exponent-value" for="exponent">3.0</output></label>
+        <input id="exponent" type="range" min="1" max="5" step="0.1" value="3" aria-describedby="exponent-help">
+        <p class="help" id="exponent-help">Controls how quickly operating cost rises as the interval grows.</p>
+      </div>
+      <button type="button" id="reset-inputs">Reset to lecture example</button>
+      <p class="help" style="margin-top: .8rem"><a href="#discussion-heading">Try the break questions</a></p>
+    </section>
+    <section class="panel" aria-labelledby="curves-heading">
+      <h2 id="curves-heading">Cost per operating hour</h2>
+      <p id="formula">C(t<sub>r</sub>) = 21/t<sub>r</sub> + t<sub>r</sub><sup>3</sup>, with the replacement interval t<sub>r</sub> measured in hours.</p>
+      <div class="results">
+        <div class="result">Least-cost interval <output id="optimum" aria-live="off"></output></div>
+        <div class="result">Minimum cost <output id="minimum" aria-live="off"></output></div>
+      </div>
+      <svg id="curves" viewBox="0 0 700 370" role="img" aria-label="Lecture and selected cost curves"></svg>
+      <div class="legend">
+        <span>Total cost</span>
+        <span class="capital">Capital cost (replacement)</span>
+        <span class="running">Running cost</span>
+        <span class="reference">Lecture example total</span>
+      </div>
+    </section>
+  </div>
+  <section class="panel contour-panel" aria-labelledby="contour-heading">
+    <h2 id="contour-heading">How the least-cost interval changes</h2>
+    <p>The contour lines connect choices with the same least-cost interval. The dot and dashed guides mark the selected replacement cost and exponent.</p>
+    <figure class="contour-figure">
+      <svg id="contour" viewBox="0 0 700 340" role="img" aria-describedby="contour-note"></svg>
+      <figcaption>
+        <strong>Least-cost interval (hours)</strong>
+        <div class="contour-key" id="contour-key"></div>
+        <p class="help" id="contour-note"></p>
+      </figcaption>
+    </figure>
+  </section>
+  <section class="panel discussion" aria-labelledby="discussion-heading">
+    <h2 id="discussion-heading">Break questions · Predict without calculating</h2>
+    <p>For each change, predict whether the least-cost interval gets longer, gets shorter, or stays the same. Then <a href="#inputs-heading">use the sliders</a> to check the first two predictions. Reset to the lecture example before each trial.</p>
+    <ol>
+      <li><strong>Higher fixed replacement cost.</strong> Raise the replacement cost from $21 to $30. Keep the operating cost settings fixed and follow the horizontal guide at exponent 3.</li>
+      <li><strong>Higher running cost.</strong> Raise the operating cost coefficient from 1 to 2, keeping the price and exponent fixed. Then reset and raise the exponent from 3 to 4 at $21 to see what happens as you move up the vertical guide.</li>
+      <li><strong>Flat charge for each operating hour.</strong> Suppose running the filter costs an extra $3 for every hour it operates. How does that change the total cost curve? Does the least-cost interval move?</li>
+    </ol>
+    <details>
+      <summary>Reveal the answers</summary>
+      <ol>
+        <li><strong>Longer.</strong> The least-cost interval rises from 1.63 h to 1.78 h. A longer run spreads the larger fixed replacement cost over more hours.</li>
+        <li><strong>Shorter.</strong> Doubling the operating cost coefficient moves the minimum from 1.63 h to 1.37 h. The dot stays in place and the contour lines shift. Raising the exponent from 3 to 4 at the lecture settings moves the dot up and the minimum drops to 1.39 h.</li>
+        <li><strong>Same interval.</strong> Every interval costs the same extra $3 per operating hour. The total-cost curve shifts up by $3/h and reaches its minimum at the same interval.</li>
+      </ol>
+    </details>
+  </section>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const reference = { replacement: 21, coefficient: 1, exponent: 3 };
+  const controls = Object.keys(reference).map(byId);
+  const contourLevels = [
+    { age: 1, color: "#c5dced" }, { age: 1.5, color: "#99c5e0" },
+    { age: 2, color: "#77b1d1" }, { age: 3, color: "#a7c7bc" },
+    { age: 4, color: "#e9d99f" }, { age: 6, color: "#f1c186" },
+    { age: 9, color: "#e99c63" }, { age: 12, color: "#d67d54" }
+  ];
+  const firstBandColor = "#e4eef8";
+
+  function inputs() {
+    return Object.fromEntries(controls.map(control => [control.id, Number(control.value)]));
+  }
+
+  function capitalCost(age, { replacement }) {
+    return replacement / age;
+  }
+
+  function runningCost(age, { coefficient, exponent }) {
+    return coefficient * age ** exponent;
+  }
+
+  function cost(age, model) {
+    return capitalCost(age, model) + runningCost(age, model);
+  }
+
+  function optimalAge({ replacement, coefficient, exponent }) {
+    return (replacement / (coefficient * exponent)) ** (1 / (exponent + 1));
+  }
+
+  function drawCurves(selected) {
+    const chart = byId("curves");
+    const selectedAge = optimalAge(selected);
+    const referenceAge = optimalAge(reference);
+    const minAge = 0.55 * Math.min(referenceAge, selectedAge);
+    const maxAge = 1.65 * Math.max(referenceAge, selectedAge);
+    const x = age => 78 + 596 * (age - minAge) / (maxAge - minAge);
+    const y = value => 307 - 285 * value / 70;
+    let marks = '<defs><clipPath id="plot-area"><rect x="78" y="22" width="596" height="285"/></clipPath></defs>';
+    for (let value = 0; value <= 70; value += 10) {
+      const yy = y(value);
+      marks += '<path d="M78 ' + yy + 'H674" stroke="#d6e1ec"/>';
+      marks += '<text class="cost-tick" x="67" y="' + (yy + 5) + '" text-anchor="end">' + value + '</text>';
+    }
+    for (let tick = 0; tick <= 5; tick += 1) {
+      const age = minAge + (maxAge - minAge) * tick / 5;
+      marks += '<text x="' + x(age) + '" y="329" text-anchor="middle">' + age.toFixed(2) + '</text>';
+    }
+    marks += '<path d="M78 22V307H674" fill="none" stroke="#43556a"/>';
+    marks += '<text x="376" y="358" text-anchor="middle">Replacement interval (h)</text>';
+    marks += '<text transform="translate(21 165) rotate(-90)" text-anchor="middle">Cost per operating hour ($/h)</text>';
+    marks += '<g clip-path="url(#plot-area)">';
+    const curves = [
+      { model: reference, rate: cost, color: "var(--muted)", dash: "9 6" },
+      { model: selected, rate: capitalCost, color: "var(--teal)", dash: "6 4" },
+      { model: selected, rate: runningCost, color: "var(--orange)", dash: "2 4" },
+      { model: selected, rate: cost, color: "var(--blue)", dash: "" }
+    ];
+    for (const { model, rate, color, dash } of curves) {
+      const points = Array.from({ length: 241 }, (_, i) => {
+        const age = minAge + (maxAge - minAge) * i / 240;
+        return x(age).toFixed(2) + "," + y(rate(age, model)).toFixed(2);
+      });
+      marks += '<polyline fill="none" stroke="' + color + '" stroke-width="3" ' +
+        'stroke-dasharray="' + dash + '" points="' + points.join(" ") + '"/>';
+    }
+    const minimum = cost(selectedAge, selected);
+    marks += '<circle cx="' + x(referenceAge) + '" cy="' + y(cost(referenceAge, reference)) +
+      '" r="7" stroke="var(--muted)" stroke-width="2" fill="white"/>';
+    marks += '<circle cx="' + x(selectedAge) + '" cy="' + y(minimum) +
+      '" r="5" stroke="white" stroke-width="1.5" fill="var(--blue)"/>';
+    chart.innerHTML = '<g class="axis-text">' + marks + '</g>';
+    chart.setAttribute("aria-label", "Total, capital and running costs per operating hour. Selected minimum at " +
+      selectedAge.toFixed(2) + " hours and $" + minimum.toFixed(2) + " per operating hour.");
+  }
+
+  function drawContour(selected, age) {
+    const chart = byId("contour");
+    const price = byId("replacement");
+    const exponent = byId("exponent");
+    const priceMin = Number(price.min);
+    const priceMax = Number(price.max);
+    const powerMin = Number(exponent.min);
+    const powerMax = Number(exponent.max);
+    const left = 78, right = 674, top = 22, bottom = 278;
+    const width = right - left, height = bottom - top;
+    const x = value => left + width * (value - priceMin) / (priceMax - priceMin);
+    const y = value => bottom - height * (value - powerMin) / (powerMax - powerMin);
+    const frame = '<rect x="' + left + '" y="' + top + '" width="' + width + '" height="' + height + '"';
+    let marks = '<defs><clipPath id="contour-area">' + frame + '/></clipPath></defs>';
+    marks += frame + ' fill="' + firstBandColor + '"/>';
+    const borders = [];
+    for (const level of contourLevels) {
+      // Solve for the replacement cost that gives this optimum at each exponent.
+      const points = Array.from({ length: 101 }, (_, i) => {
+        const power = powerMin + (powerMax - powerMin) * i / 100;
+        const replacement = selected.coefficient * power * level.age ** (power + 1);
+        return [x(replacement), y(power)];
+      });
+      const clamped = points.map(([xx, yy]) => Math.max(left, Math.min(right, xx)) + "," + yy);
+      marks += '<polygon fill="' + level.color + '" points="' +
+        clamped.join(" ") + ' ' + right + ',' + top + ' ' + right + ',' + bottom + '"/>';
+      borders.push('<polyline fill="none" stroke="#34495e" stroke-opacity=".65" points="' +
+        points.map(point => point.join(",")).join(" ") + '"/>');
+    }
+    marks += '<g clip-path="url(#contour-area)">' + borders.join("") + '</g>';
+    for (let power = powerMin; power <= powerMax; power += 1) {
+      const yy = y(power);
+      marks += '<path d="M' + (left - 5) + ' ' + yy + 'H' + left + '" stroke="#43556a"/>';
+      marks += '<text x="' + (left - 11) + '" y="' + (yy + 5) + '" text-anchor="end">' + power + '</text>';
+    }
+    for (const replacement of [5, 15, 30, 45, 60]) {
+      const xx = x(replacement);
+      marks += '<path d="M' + xx + ' ' + bottom + 'v5" stroke="#43556a"/>';
+      marks += '<text x="' + xx + '" y="303" text-anchor="middle">' + replacement + '</text>';
+    }
+    marks += frame + ' fill="none" stroke="#43556a"/>';
+    marks += '<text x="376" y="331" text-anchor="middle">Replacement cost ($)</text>';
+    marks += '<text transform="translate(25 150) rotate(-90)" text-anchor="middle">Operating cost exponent</text>';
+    const choice = 'At $' + selected.replacement + ' and exponent ' + selected.exponent.toFixed(1) +
+      ', the least-cost interval is ' + age.toFixed(2) + ' h.';
+    const markerX = x(selected.replacement);
+    const markerY = y(selected.exponent);
+    marks += '<path d="M' + left + ' ' + markerY + 'H' + markerX + 'V' + bottom +
+      '" fill="none" stroke="#11263d" stroke-width="1.5" stroke-dasharray="5 4"/>';
+    marks += '<circle id="contour-choice" cx="' + markerX + '" cy="' + markerY +
+      '" r="6" fill="#11263d" stroke="white" stroke-width="2"><title>' + choice + '</title></circle>';
+    chart.innerHTML = '<g class="axis-text">' + marks + '</g>';
+    chart.setAttribute("aria-label", "Least-cost replacement interval by replacement cost and operating cost exponent.");
+    byId("contour-note").textContent = "Operating cost coefficient across the map is " +
+      selected.coefficient.toFixed(2) + ". " + choice;
+  }
+
+  function update() {
+    const selected = inputs();
+    const age = optimalAge(selected);
+    byId("replacement-value").value = "$" + selected.replacement;
+    byId("coefficient-value").value = selected.coefficient.toFixed(2);
+    byId("exponent-value").value = selected.exponent.toFixed(1);
+    byId("optimum").value = age.toFixed(2) + " h";
+    byId("minimum").value = "$" + cost(age, selected).toFixed(2) + "/h";
+    byId("formula").innerHTML = "C(t<sub>r</sub>) = " + selected.replacement + "/t<sub>r</sub> + " +
+      (selected.coefficient === 1 ? "" : selected.coefficient.toFixed(2) + " × ") +
+      "t<sub>r</sub><sup>" + selected.exponent + "</sup>, with the replacement interval t<sub>r</sub> measured in hours.";
+    drawCurves(selected);
+    drawContour(selected, age);
+  }
+
+  controls.forEach(control => control.addEventListener("input", update));
+  byId("reset-inputs").addEventListener("click", () => {
+    controls.forEach(control => { control.value = reference[control.id]; });
+    update();
+  });
+  const bands = [
+    { color: firstBandColor, label: "Below 1" },
+    ...contourLevels.map(({ age, color }, index) => ({
+      color,
+      label: index + 1 < contourLevels.length ? age + " to " + contourLevels[index + 1].age : age + " or more"
+    }))
+  ];
+  byId("contour-key").innerHTML = bands.map(({ color, label }) =>
+    '<span><i aria-hidden="true" style="background:' + color + '"></i>' + label + '</span>'
+  ).join("");
+  update();
+</script>
+</body>
+</html>
+
