@@ -32,6 +32,7 @@
   .legend .capital::before { border-color: var(--teal); border-top-style: dashed; }
   .legend .running::before { border-color: var(--orange); border-top-style: dotted; }
   .legend .reference::before { border-color: var(--muted); border-top-style: dashed; }
+  .legend .optimum::before { content: "★"; color: var(--blue); width: auto; border: 0; margin-bottom: 0; }
   .lab-links { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .8rem 0 0; }
   .capital { color: var(--teal); }
   .running { color: var(--orange); }
@@ -87,8 +88,8 @@
       <h2 id="curves-heading">Cost per operating hour</h2>
       <p id="formula">C(t<sub>r</sub>) = 21/t<sub>r</sub> + t<sub>r</sub><sup>3</sup>, with the replacement interval t<sub>r</sub> measured in hours.</p>
       <div class="results">
-        <div class="result">Least-cost interval <output id="optimum" aria-live="off"></output></div>
-        <div class="result">Minimum cost <output id="minimum" aria-live="off"></output></div>
+        <div class="result">Least-cost interval t<sub>r</sub><sup>⋆</sup> <output id="optimum" aria-live="off"></output></div>
+        <div class="result">Cost at t<sub>r</sub><sup>⋆</sup> <output id="minimum" aria-live="off"></output></div>
       </div>
       <svg id="curves" viewBox="0 0 700 370" role="img" aria-label="Lecture and selected cost curves"></svg>
       <div class="legend">
@@ -96,16 +97,17 @@
         <span class="capital">Capital cost (replacement)</span>
         <span class="running">Running cost</span>
         <span class="reference">Lecture example total</span>
+        <span class="optimum">Least-cost point</span>
       </div>
     </section>
   </div>
   <section class="panel contour-panel" aria-labelledby="contour-heading">
     <h2 id="contour-heading">How the least-cost interval changes</h2>
-    <p>The contour lines connect choices with the same least-cost interval. The dot and dashed guides mark the selected replacement cost and exponent.</p>
+    <p>The contour lines connect inputs that give the same least-cost interval t<sub>r</sub><sup>⋆</sup>. The dot and dashed guides mark the selected replacement cost and exponent.</p>
     <figure class="contour-figure">
       <svg id="contour" viewBox="0 0 700 340" role="img" aria-describedby="contour-note"></svg>
       <figcaption>
-        <strong>Least-cost interval (hours)</strong>
+        <strong>Least-cost interval t<sub>r</sub><sup>⋆</sup> (h)</strong>
         <div class="contour-key" id="contour-key"></div>
         <p class="help" id="contour-note"></p>
       </figcaption>
@@ -132,7 +134,7 @@
   </section>
   <section class="extra-costs" id="extended-costs" aria-labelledby="extra-costs-heading">
     <h2 id="extra-costs-heading">Extra costs and replacement downtime</h2>
-    <p>Use the replacement and running-cost settings above. Divide the full cycle cost, including the extra operating and backup charges, by elapsed cycle length. The plot uses cycle length on the horizontal axis. Subtract replacement time to get the operating interval.</p>
+    <p>Use the replacement and running-cost settings above. Divide the full cycle cost, including the extra operating and backup charges, by elapsed cycle length L. That length adds the operating interval t<sub>r</sub> and the replacement time T<sub>r</sub>.</p>
     <div class="layout">
       <div class="panel">
         <div class="control">
@@ -174,9 +176,10 @@
           </select>
         </div>
         <svg id="extended-curves" viewBox="0 0 700 370" role="img" aria-label="Cost curves with extra operating charges and downtime"></svg>
+        <div class="legend"><span class="optimum">Least-cost cycle L<sup>⋆</sup></span></div>
         <table class="comparison">
           <thead>
-            <tr><th scope="col">Case</th><th scope="col">Least-cost cycle length</th><th scope="col">Least-cost operating interval</th><th scope="col">Lowest cost rate</th></tr>
+            <tr><th scope="col">Case</th><th scope="col">Least-cost cycle L<sup>⋆</sup></th><th scope="col">Least-cost operating interval t<sub>r</sub><sup>⋆</sup></th><th scope="col">Lowest cost rate</th></tr>
           </thead>
           <tbody>
             <tr><th scope="row" class="legend"><span class="reference">Instantaneous baseline</span></th><td><output id="base-cycle"></output></td><td><output id="base-age"></output></td><td><output id="base-rate"></output></td></tr>
@@ -226,7 +229,7 @@
     return (replacement / (coefficient * exponent)) ** (1 / (exponent + 1));
   }
 
-  function drawCostPlot(chart, curves, minima, { yLabel, xLabel = "Replacement interval (h)", maxRate = 70 }) {
+  function drawCostPlot(chart, curves, minima, { yLabel, xLabel = "Replacement interval tᵣ (h)", maxRate = 70 }) {
     const times = minima.map(point => point.time);
     const minTime = 0.55 * Math.min(...times);
     const maxTime = 1.65 * Math.max(...times);
@@ -257,10 +260,17 @@
       marks += '<polyline fill="none" stroke="' + color + '" stroke-width="3" ' +
         'stroke-dasharray="' + dash + '" points="' + points.join(" ") + '"/>';
     }
-    for (const { time, value, color, ring } of minima) {
-      marks += '<circle cx="' + x(time) + '" cy="' + y(value) +
-        '" r="' + (ring ? 7 : 5) + '" stroke="' + (ring ? color : "white") +
-        '" stroke-width="1.5" fill="' + (ring ? "white" : color) + '"/>';
+    for (const { time, value, color, ring, limit } of minima) {
+      const markerX = x(time);
+      const markerY = y(value);
+      if (limit) {
+        marks += '<circle cx="' + markerX + '" cy="' + markerY +
+          '" r="7" stroke="' + color + '" stroke-width="1.5" fill="white"/>';
+        continue;
+      }
+      marks += '<text x="' + markerX + '" y="' + markerY + '" text-anchor="middle" dominant-baseline="central"' +
+        ' font-size="' + (ring ? 25 : 20) + '" fill="' + (ring ? "white" : color) +
+        '" stroke="' + (ring ? color : "white") + '" stroke-width="1.5" paint-order="stroke">★</text>';
     }
     marks += '</g>';
     chart.innerHTML = '<g class="axis-text">' + marks + '</g>';
@@ -339,7 +349,7 @@
     const chart = byId("extended-curves");
     drawCostPlot(chart, curves, minima, {
       yLabel: "Cost per elapsed hour ($/h)",
-      xLabel: "Elapsed cycle length (h)",
+      xLabel: "Elapsed cycle length L (h)",
       maxRate: Number(byId("extended-axis").value)
     });
     const selected = minima.at(-1);
