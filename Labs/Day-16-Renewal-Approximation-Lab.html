@@ -141,6 +141,7 @@
   const settings = byId("settings");
   const mapRows = 13;
   const mapColumns = 24;
+  const firstCostBlock = 0.25;
   const maxGridSteps = 8000;
   let comparison;
   let request = 0;
@@ -231,6 +232,7 @@
 
   function makeMap(which, {mu, sigma}, horizon, fine, planned, failed) {
     const central = which === "mean" ? mu : sigma;
+    const span = horizon - firstCostBlock;
     const rows = [];
     for (let row = 0; row < mapRows; row++) {
       const moment = central * (0.5 + (row + 0.5) / mapRows);
@@ -238,7 +240,7 @@
       const reference = renewalGrid(horizon, fine, fitted.cdf);
       const cells = [];
       for (let column = 0; column < mapColumns; column++) {
-        const time = horizon * (column + 0.5) / mapColumns;
+        const time = firstCostBlock + span * (column + 0.5) / mapColumns;
         const h = fineAt(reference, time);
         cells.push({
           time, moment, shape: fitted.shape, scale: fitted.scale,
@@ -314,8 +316,9 @@
       return `<rect data-cell="${r * mapColumns + c}" x="${left + c * width}" y="${bottom - (r + 1) * height}"
         width="${width + .1}" height="${height + .1}" fill="${color}"/>`;
     }).join("")).join("");
-    const ticks = Array.from({length:5}, (_, i) => `
-      <text x="${left + (right - left) * i / 4}" y="${bottom + 20}" text-anchor="middle">${fmt(horizon * i / 4, 1)}</text>
+    const times = [firstCostBlock, horizon / 4, horizon / 2, 3 * horizon / 4, horizon];
+    const ticks = times.map((time, i) => `
+      <text x="${left + (right - left) * (time - firstCostBlock) / (horizon - firstCostBlock)}" y="${bottom + 20}" text-anchor="middle">${fmt(time, 2)}</text>
       <text x="${left - 7}" y="${bottom - (bottom - top) * i / 4}" text-anchor="end" dominant-baseline="middle">${fmt(central * (0.5 + i / 4), 2)}</text>`).join("");
     svg.innerHTML = `<title>Relative cost error by block length and ${which === "mean" ? "mean" : "standard deviation"}</title>
       ${cells}${ticks}<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" fill="none" stroke="#526783" pointer-events="none"/>
@@ -346,7 +349,8 @@
       event.preventDefault();
       show(Math.max(0, Math.min(mapRows * mapColumns - 1, Number(svg.dataset.active) + offsets[event.key])));
     };
-    show(Math.floor(mapRows / 2) * mapColumns + Math.min(mapColumns - 1, Math.floor(2 * mapColumns / horizon)));
+    const probeColumn = Math.floor((2 - firstCostBlock) * mapColumns / (horizon - firstCostBlock));
+    show(Math.floor(mapRows / 2) * mapColumns + Math.min(mapColumns - 1, probeColumn));
   }
 
   function updateModelFields() {
