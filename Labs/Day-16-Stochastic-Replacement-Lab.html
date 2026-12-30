@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search for a replacement interval | MIE1721H</title>
+<style>
+  :root { color-scheme: light; --blue:#2050a0; --teal:#15705a; --ink:#20344b; --muted:#526783; --line:#c6d6e9; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#eef2f7; color:var(--ink); font:1rem/1.5 system-ui,sans-serif; }
+  main { max-width:76rem; margin:auto; padding:clamp(.85rem,3vw,2rem); }
+  h1,h2 { margin:0 0 .65rem; line-height:1.15; color:#183c71; }
+  h1 { font-size:clamp(1.85rem,4vw,3rem); }
+  h2 { font-size:1.22rem; }
+  p { margin:0 0 .65rem; }
+  .layout { display:grid; grid-template-columns:minmax(15.5rem,1fr) minmax(0,2.6fr); gap:1rem; align-items:start; margin-top:1.2rem; }
+  .panel { padding:1rem; background:#fff; border:1px solid var(--line); border-radius:.65rem; }
+  fieldset { border:0; padding:0; margin:0 0 1.1rem; min-width:0; }
+  legend { font-weight:700; color:#183c71; font-size:1.16rem; padding:0; margin-bottom:.55rem; }
+  label { display:block; font-size:.92rem; font-weight:650; }
+  input,select,button { font:inherit; border-radius:.35rem; }
+  input,select { display:block; width:100%; margin:.22rem 0 .7rem; min-height:2.3rem; border:1px solid #a8bdd6; padding:.28rem .44rem; color:var(--ink); background:white; }
+  .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
+  button { padding:.45rem .7rem; border:1px solid var(--blue); cursor:pointer; }
+  button[type="submit"] { background:var(--blue); color:white; }
+  button[type="button"] { background:white; color:var(--blue); }
+  :focus-visible { outline:3px solid #c67722; outline-offset:3px; }
+  .small { font-size:.86rem; color:var(--muted); }
+  .actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+  .status { min-height:2.75rem; margin:.65rem 0 0; }
+  .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; margin:.85rem 0; }
+  .stat { background:#f3f7fc; border:1px solid var(--line); border-radius:.35rem; padding:.55rem; }
+  .stat output { display:block; font-size:1.4rem; color:var(--blue); font-weight:700; }
+  .chart { display:block; width:100%; }
+  svg text { fill:var(--ink); font:15px system-ui,sans-serif; }
+  .chart-note { min-height:2.8rem; margin-bottom:.7rem; }
+  details { border-top:1px solid var(--line); padding-top:.55rem; }
+  summary { cursor:pointer; color:var(--blue); font-weight:650; }
+  .table-wrap { overflow:auto; max-height:20rem; margin-top:.5rem; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:.9rem; }
+  th,td { text-align:right; padding:.3rem .4rem; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { position:sticky; top:0; background:#fff; }
+  tr.best { background:#e5f2eb; font-weight:700; }
+  @media (max-width:46rem) { .layout { grid-template-columns:1fr; } }
+  @media (max-width:31rem) { svg text { font-size:22px; } .stat output { font-size:1.1rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Search for a replacement interval</h1>
+  <p>For a calendar replacement policy, estimate failures at every candidate block length and compare the cost per hour.</p>
+  <div class="layout">
+    <form id="settings" class="panel">
+      <fieldset>
+        <legend>Problem setup</legend>
+        <label for="model">Lifetime model</label>
+        <select id="model">
+          <option value="lecture">Lecture example · bounded lifetime</option>
+          <option value="weibull">Weibull · choose the hazard shape</option>
+        </select>
+        <div id="weibull" hidden>
+          <div class="pair">
+            <label for="shape">Shape β<input id="shape" type="number" min=".1" max="8" step=".1" value="2" required></label>
+            <label for="scale">Scale η (h)<input id="scale" type="number" min=".01" max="100" step=".01" value="1.63" required></label>
+          </div>
+        </div>
+        <p id="hazard" class="small"></p>
+        <div class="pair">
+          <label for="planned">Scheduled change ($)<input id="planned" type="number" min="0" step=".01" value="1" required></label>
+          <label for="failed">Failure change ($)<input id="failed" type="number" min="0" step=".01" value="10" required></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Solver settings</legend>
+        <div class="pair">
+          <label for="start">Shortest block (h)<input id="start" type="number" min=".01" max="100" step=".01" value=".25" required></label>
+          <label for="end">Longest block (h)<input id="end" type="number" min=".01" max="100" step=".01" value="2" required></label>
+        </div>
+        <label for="spacing">Search spacing (h)<input id="spacing" type="number" min=".01" max="100" step=".01" value=".25" required></label>
+        <label for="steps">Failure-count steps per block, m<input id="steps" type="number" min="2" max="256" step="1" value="64" required></label>
+        <p class="small" id="fraction">Each failure-count step is 1/64 of its candidate block.</p>
+      </fieldset>
+      <div class="actions">
+        <button type="submit">Run exhaustive search</button>
+        <button type="button" id="reset">Reset</button>
+      </div>
+      <p class="small status" id="status" role="status"></p>
+    </form>
+    <section class="panel" aria-labelledby="results-heading">
+      <h2 id="results-heading">Estimated cost per operating hour</h2>
+      <div class="stats" aria-live="polite">
+        <div class="stat">Best tested block <output id="best"></output></div>
+        <div class="stat">Estimated cost at best block <output id="cost"></output></div>
+        <div class="stat">Inner step at best block <output id="inner"></output></div>
+      </div>
+      <svg id="plot" class="chart" viewBox="0 0 710 342" role="img" aria-label="Estimated cost at each candidate block length"></svg>
+      <p class="small chart-note" id="comparison"></p>
+      <details>
+        <summary>Inspect all candidate calculations</summary>
+        <div class="table-wrap" tabindex="0" aria-label="Candidate calculations">
+          <table>
+            <thead><tr><th scope="col">Block (h)</th><th scope="col">Inner step (h)</th><th scope="col">Mean failures</th><th scope="col">Cost ($/h)</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  </div>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const settings = byId("settings");
+  const output = (id, value) => { byId(id).textContent = value; };
+  const fixed = (value, decimals = 4) => Number(value.toFixed(decimals)).toString();
+  const currency = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", currencyDisplay: "narrowSymbol" });
+  const dollars = value => currency.format(value);
+
+  function renewalMean(candidate, steps, cdf) {
+    const delta = candidate / steps;
+    const probabilities = new Float64Array(steps + 1);
+    const count = new Float64Array(steps + 1);
+    for (let i = 1; i <= steps; i++) {
+      probabilities[i] = cdf(i * delta) - cdf((i - 1) * delta);
+    }
+    for (let j = 1; j <= steps; j++) {
+      for (let i = 1; i <= j; i++) {
+        count[j] += (1 + count[j - i]) * probabilities[i];
+      }
+    }
+    return count[steps];
+  }
+
+  function candidateLengths(start, end, spacing) {
+    const intervals = Math.floor((end - start) / spacing + 1e-9);
+    const candidates = Array.from({ length: intervals + 1 }, (_, i) => Number((start + i * spacing).toFixed(9)));
+    if (end - candidates.at(-1) > 1e-9) candidates.push(end);
+    return candidates;
+  }
+
+  function drawChart(candidates, best) {
+    const plot = byId("plot");
+    const left = 83, right = 666, top = 22, bottom = 277;
+    const minX = candidates[0].time, maxX = candidates.at(-1).time;
+    const maxCost = Math.max(...candidates.map(row => row.cost));
+    const maxY = maxCost > 0 ? maxCost * 1.08 : 1;
+    const x = t => minX === maxX ? (left + right) / 2 : left + (right - left) * (t - minX) / (maxX - minX);
+    const y = c => bottom - (bottom - top) * c / maxY;
+    const yTicks = Array.from({ length: 6 }, (_, i) => i * maxY / 5);
+    const xTicks = minX === maxX ? [minX] : Array.from({ length: 5 }, (_, i) => minX + i * (maxX - minX) / 4);
+    const line = candidates.map(row => `${x(row.time)},${y(row.cost)}`).join(" ");
+    plot.innerHTML = `
+      <title>Estimated cost at each tested block length</title>
+      ${yTicks.map(c => `<line x1="${left}" x2="${right}" y1="${y(c)}" y2="${y(c)}" stroke="#dae4f0"/>
+        <text x="${left - 10}" y="${y(c)}" text-anchor="end" dominant-baseline="middle">${fixed(c, 2)}</text>`).join("")}
+      ${xTicks.map(t => `<line x1="${x(t)}" x2="${x(t)}" y1="${bottom}" y2="${bottom + 5}" stroke="#526783"/>
+        <text x="${x(t)}" y="${bottom + 24}" text-anchor="middle">${fixed(t, 3)}</text>`).join("")}
+      <path d="M${left} ${top}V${bottom}H${right}" fill="none" stroke="#526783" stroke-width="1.5"/>
+      <text x="${(left + right) / 2}" y="329" text-anchor="middle">Candidate block length (h)</text>
+      <text transform="translate(20 ${(top + bottom) / 2}) rotate(-90)" text-anchor="middle">Estimated cost ($/h)</text>
+      <polyline points="${line}" fill="none" stroke="#2050a0" stroke-width="2"/>
+      ${candidates.map(row => `<circle cx="${x(row.time)}" cy="${y(row.cost)}" r="3" fill="#2050a0">
+        <title>${fixed(row.time)} h · ${dollars(row.cost)}/h</title></circle>`).join("")}
+      <circle cx="${x(best.time)}" cy="${y(best.cost)}" r="6.5" fill="#15705a" stroke="#fff" stroke-width="2.5">
+        <title>Best tested block · ${fixed(best.time)} h · ${dollars(best.cost)}/h</title></circle>`;
+    plot.setAttribute("aria-label", `Estimated cost at ${candidates.length} candidate lengths. Best tested block ${fixed(best.time)} hours.`);
+  }
+
+  function updateControls() {
+    const lecture = byId("model").value === "lecture";
+    byId("weibull").hidden = lecture;
+    byId("shape").disabled = lecture;
+    byId("scale").disabled = lecture;
+    const shape = byId("shape").valueAsNumber;
+    const steps = byId("steps").valueAsNumber;
+    output("hazard", lecture ? "Increasing hazard. The lecture density is f(u) = u/3 up to √6 h." :
+      Number.isFinite(shape) ? `Weibull hazard ${shape < 1 ? "decreases" : shape > 1 ? "increases" : "is constant"} with age.` : "Enter a Weibull shape.");
+    output("fraction", Number.isInteger(steps) && steps >= 2 ?
+      `Each failure-count step is 1/${steps} of its candidate block.` : "Enter at least two failure-count steps.");
+  }
+
+  function runSearch() {
+    updateControls();
+    if (!settings.reportValidity()) return;
+    const start = byId("start").valueAsNumber, end = byId("end").valueAsNumber;
+    const spacing = byId("spacing").valueAsNumber, steps = byId("steps").valueAsNumber;
+    const planned = byId("planned").valueAsNumber, failed = byId("failed").valueAsNumber;
+    if (end < start) {
+      output("status", "The longest block must be at least as long as the shortest block.");
+      return;
+    }
+    const candidates = candidateLengths(start, end, spacing);
+    if (candidates.length > 1000) {
+      output("status", "This search has more than 1,000 candidates. Increase the search spacing or narrow the range.");
+      return;
+    }
+    const shape = byId("shape").valueAsNumber, scale = byId("scale").valueAsNumber;
+    const cdf = byId("model").value === "lecture"
+      ? u => Math.min(u * u / 6, 1)
+      : u => -Math.expm1(-((u / scale) ** shape));
+    const rows = candidates.map(time => {
+      const mean = renewalMean(time, steps, cdf);
+      return { time, delta: time / steps, mean, cost: (planned + failed * mean) / time };
+    });
+    if (rows.some(row => !Number.isFinite(row.cost))) {
+      output("status", "The cost is too large to plot. Enter smaller replacement charges.");
+      return;
+    }
+    const best = rows.reduce((lowest, row) => row.cost < lowest.cost ? row : lowest);
+    output("best", `${fixed(best.time)} h`);
+    output("cost", `${dollars(best.cost)}/h`);
+    output("inner", `${fixed(best.delta, 6)} h`);
+    output("comparison", `The green point has the lowest estimated cost among ${rows.length} tested ${rows.length === 1 ? "length" : "lengths"}. Refine either grid to see whether the result changes.`);
+    byId("rows").innerHTML = rows.map(row => `<tr${row === best ? ' class="best"' : ""}>
+      <td>${fixed(row.time)}</td><td>${fixed(row.delta, 6)}</td><td>${fixed(row.mean, 5)}</td><td>${row.cost.toFixed(3)}</td></tr>`).join("");
+    drawChart(rows, best);
+    output("status", `Evaluated ${rows.length} ${rows.length === 1 ? "candidate" : "candidates"}. Both range endpoints are included.`);
+  }
+
+  settings.addEventListener("input", () => {
+    updateControls();
+    output("status", "Settings changed. Run the search to update the results.");
+  });
+  settings.addEventListener("submit", event => { event.preventDefault(); runSearch(); });
+  byId("reset").addEventListener("click", () => { settings.reset(); runSearch(); });
+  runSearch();
+</script>
+</body>
+</html>
