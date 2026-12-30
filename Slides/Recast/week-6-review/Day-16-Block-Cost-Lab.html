@@ -9,13 +9,14 @@
   *{box-sizing:border-box}
   [hidden]{display:none!important}
   body{margin:0;background:#eef2f7;color:var(--ink);font:1rem/1.45 system-ui,sans-serif}
-  main{max-width:77rem;margin:auto;padding:clamp(.85rem,3vw,2rem)}
+  main{max-width:132rem;margin:auto;padding:clamp(.85rem,2vw,2rem)}
   h1,h2,p{margin:0 0 .6rem}
   h1,h2{color:#183c71;line-height:1.2}
   h1{font-size:clamp(1.8rem,4vw,2.8rem)}
   h2{font-size:1.18rem}
-  .layout{display:grid;grid-template-columns:minmax(15rem,1fr) minmax(0,2.8fr);gap:1rem;margin-top:1rem;align-items:start}
-  .results,.pair{display:grid;gap:1rem;min-width:0}.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+  h2 sub,h2 sup{line-height:0}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;margin-top:1rem;align-items:start}
+  .results{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;min-width:0;align-items:start}
   .card{background:#fff;border:1px solid var(--line);border-radius:.65rem;padding:1rem;min-width:0}
   fieldset{border:0;margin:0 0 1rem;padding:0;min-width:0}
   legend{color:#183c71;font-weight:700;margin-bottom:.45rem;padding:0}
@@ -24,7 +25,7 @@
   button{font:inherit;cursor:pointer;background:#fff;color:var(--blue);border:1px solid var(--blue);border-radius:.35rem;padding:.35rem .65rem}
   :focus-visible{outline:3px solid #c67722;outline-offset:3px}
   .small{font-size:.84rem;color:var(--muted)}
-  .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem;margin:.7rem 0}
+  .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:.55rem;margin:.7rem 0}
   .metric{background:#f3f7fc;border:1px solid var(--line);border-radius:.35rem;padding:.55rem;font-size:.8rem}
   output{font-weight:700;color:var(--blue)}
   .metric output{display:block;font-size:1.18rem}
@@ -37,17 +38,21 @@
   .key .scheduled::before{border-color:var(--orange);border-top-style:dashed}
   .key .failure::before{border-color:var(--red);border-top-style:dotted}
   .key .operating::before{border-color:var(--green);border-top-style:dashed}
-  .map-tools{display:flex;flex-wrap:wrap;gap:.5rem 1rem;margin:.6rem 0}
-  .map-tools label{display:block;flex:1;min-width:10rem}
+  .map-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin:.6rem 0}
+  .map-tools label{display:block;min-width:0}
   select{display:block;width:100%;font:inherit;padding:.32rem .42rem;margin-top:.2rem;border:1px solid #a8bdd6;border-radius:.3rem;color:var(--ink);background:#fff}
   .scale{display:flex;flex-wrap:wrap;gap:.25rem .8rem}
   .scale span{display:inline-flex;align-items:center;gap:.3rem}
   .scale i{width:.9rem;height:.85rem;border:1px solid #687789;border-radius:2px}
-  .opt-map{max-height:24rem}
   .jump{margin-left:.45rem;color:var(--blue);font-size:.86rem}
   .note{min-height:2.45rem}
-  @media(max-width:46rem){.layout,.pair{grid-template-columns:1fr}}
-  @media(max-width:32rem){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric output{font-size:1rem}.cost-chart text,.opt-map text{font-size:19px}}
+  @media(min-width:48rem){
+    .layout{grid-template-columns:clamp(15rem,18vw,17rem) minmax(0,1fr)}
+    #settings{position:sticky;top:1rem;max-height:calc(100dvh - 2rem);overflow-y:auto;scrollbar-gutter:stable}
+  }
+  @media(min-width:65rem){.results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(min-width:96rem){.results{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  @media(max-width:32rem){.metric output{font-size:1rem}svg text{font-size:16px}}
 </style>
 </head>
 <body>
@@ -89,43 +94,41 @@
     <div class="results">
       <section class="card" aria-labelledby="cost-title">
         <h2 id="cost-title">Cost per operating hour</h2>
+        <svg id="cost" viewBox="0 0 355 225" role="img" aria-label="Scheduled, failure, operating and total costs across calendar block lengths"></svg>
+        <p class="key small"><span>Total</span><span class="scheduled">Scheduled changes</span><span class="failure">Changes after failure</span><span id="operating-key" class="operating" hidden>Operating cost</span></p>
         <div class="metrics" aria-live="polite">
           <div class="metric scheduled">Scheduled C<sub>p</sub>/t<sub>p</sub><output id="planned-rate"></output></div>
           <div class="metric failure">Failure C<sub>f</sub>H(t<sub>p</sub>)/t<sub>p</sub><output id="failure-rate"></output></div>
           <div class="metric operating">Operating a + kt<sub>p</sub>/2<output id="operating-rate"></output></div>
           <div class="metric">Total<output id="total-rate"></output></div>
         </div>
-        <svg class="cost-chart" id="cost" viewBox="0 0 690 280" role="img" aria-label="Scheduled, failure, operating and total costs across calendar block lengths"></svg>
-        <p class="key small"><span>Total</span><span class="scheduled">Scheduled changes</span><span class="failure">Changes after failure</span><span id="operating-key" class="operating" hidden>Operating cost</span></p>
         <p class="small" id="count"></p>
         <p class="small">The lab estimates H(t<sub>p</sub>) on a fine renewal grid with 0.005 h steps. Each failed part is replaced immediately by an independent new part.</p>
       </section>
       <section class="card" id="optimal-block" aria-labelledby="opt-title">
         <h2 id="opt-title">Least-cost block length t<sub>p</sub><sup>★</sup></h2>
+        <svg id="opt-map" viewBox="0 0 355 225" role="img" tabindex="0" aria-label="Least-cost block length by the selected parameters. Use arrow keys to inspect cells."></svg>
+        <p id="opt-scale" class="scale small"></p>
         <p class="small">Vary two inputs and hold the others at their slider values. Each cell searches block lengths from 0.25 to 6 h in 0.025 h steps.</p>
         <div class="map-tools">
           <label for="map-x">Horizontal axis<select id="map-x"></select></label>
           <label for="map-y">Vertical axis<select id="map-y"></select></label>
         </div>
-        <svg id="opt-map" class="opt-map" viewBox="0 0 570 278" role="img" tabindex="0" aria-label="Least-cost block length by the selected parameters. Use arrow keys to inspect cells."></svg>
-        <p id="opt-scale" class="scale small"></p>
         <p id="current-optimum" class="small"></p>
         <output id="opt-cell" class="small note" style="display:block"></output>
         <p class="small">The cross marks the current inputs. A minimum at either search limit can point to a block length outside the range.</p>
         <p class="small">Changes are instantaneous here. In the deterministic example, replacement time counted as downtime in the availability calculation.</p>
       </section>
-      <div class="pair">
-        <section class="card" aria-labelledby="reliability-title">
-          <h2 id="reliability-title">Reliability of a new part</h2>
-          <svg id="reliability" viewBox="0 0 355 225" role="img" aria-label="Weibull reliability by part age"></svg>
-          <p id="reliability-value" class="small note"></p>
-        </section>
-        <section class="card" aria-labelledby="hazard-title">
-          <h2 id="hazard-title">Hazard of a surviving part</h2>
-          <svg id="hazard" viewBox="0 0 355 225" role="img" aria-label="Weibull hazard by part age"></svg>
-          <p id="hazard-value" class="small note"></p>
-        </section>
-      </div>
+      <section class="card" aria-labelledby="reliability-title">
+        <h2 id="reliability-title">Reliability of a new part</h2>
+        <svg id="reliability" viewBox="0 0 355 225" role="img" aria-label="Weibull reliability by part age"></svg>
+        <p id="reliability-value" class="small note"></p>
+      </section>
+      <section class="card" aria-labelledby="hazard-title">
+        <h2 id="hazard-title">Hazard of a surviving part</h2>
+        <svg id="hazard" viewBox="0 0 355 225" role="img" aria-label="Weibull hazard by part age"></svg>
+        <p id="hazard-value" class="small note"></p>
+      </section>
     </div>
   </div>
 </main>
@@ -144,7 +147,7 @@
     gamma: { label:"Location γ", unit:"h" },
     planned: { label:"Scheduled cost Cₚ", unit:"$" },
     failed: { label:"Failure cost C_f", unit:"$" },
-    growth: { label:"Operating-rate growth k", unit:"$/h²" }
+    growth: { label:"Rate growth k", unit:"$/h²" }
   };
   const colors = [
     [.5,"#e8f5fa","0.25–0.5"],[1,"#b8deed",">0.5–1"],
@@ -255,7 +258,7 @@
     }
     const {xs, ys, cells} = previousMap;
     const chart = byId("opt-map");
-    const left = 89, right = 545, top = 16, bottom = 225;
+    const left = 62, right = 339, top = 12, bottom = 169;
     const w = (right - left) / mapPoints, h = (bottom - top) / mapPoints;
     const columnX = i => left + i * w, rowY = j => bottom - (j + 1) * h;
     const xIndex = (settings[x] - xs[0]) * (mapPoints - 1) / (xs.at(-1) - xs[0]);
@@ -301,9 +304,8 @@
     show("current-optimum", `Current slider settings → ${outcome(best)}.`);
   }
 
-  function plot(id, {wide = false, first = 0, maximum, horizontal, vertical, lines, markers, probe, percent = false}) {
-    const left = wide ? 73 : 62, right = wide ? 674 : 339;
-    const top = 12, bottom = wide ? 222 : 169;
+  function plot(id, {first = 0, maximum, horizontal, vertical, lines, markers, probe, percent = false}) {
+    const left = 62, right = 339, top = 12, bottom = 169;
     const x = t => left + (right - left) * (t - first) / (range - first);
     const y = n => bottom - (bottom - top) * n / maximum;
     const xValues = [first, 2, 4, 6];
@@ -344,7 +346,7 @@
     show("count", `In a ${number(t)} h block, the estimated mean is ${number(countAt(t),4)} failure replacements.`);
     const totalPoints = sample(firstBlock, range, 231, total);
     plot("cost", {
-      wide:true, first:firstBlock, maximum:Math.max(1, ...totalPoints.map(point => point[1]), total(t)) * 1.08,
+      first:firstBlock, maximum:Math.max(1, ...totalPoints.map(point => point[1]), total(t)) * 1.08,
       horizontal:"Block length tₚ (h)", vertical:"Cost rate ($/h)", probe:t,
       lines:[
         {points:totalPoints,color:"blue"},
