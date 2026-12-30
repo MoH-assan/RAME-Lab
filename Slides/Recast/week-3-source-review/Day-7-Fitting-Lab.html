@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAME Lab | Fit and sample lifetimes</title>
+<style>
+:root{--blue:#2050a0;--ink:#17314f;--teal:#087f6c;--orange:#af5b1b;--purple:#7953ad;--muted:#52677a;--line:#c9d9e8;--paper:#f3f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 "Segoe UI",Arial,sans-serif}
+header{background:#173d78;color:white;padding:12px max(20px,calc((100vw - 1440px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header a{color:white;font-size:14px}main{max-width:1440px;margin:auto;padding:22px 18px 36px}
+h1{margin:0 0 4px;font-size:clamp(26px,3vw,36px);line-height:1.14}
+h2{font-size:18px;margin:0 0 8px;color:var(--blue)}p{margin:5px 0 12px}.intro{color:var(--muted)}
+.controls,.panel{background:white;border:1px solid var(--line);border-radius:8px;padding:15px}
+.controls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin:16px 0 12px}
+label{font-weight:650;display:block}select,input,button{font:inherit}select,input[type=range]{display:block;width:100%;margin:8px 0 2px}
+button,select{padding:8px 12px;border:1px solid #aac1dc;border-radius:5px;background:white;color:var(--ink)}button{font-weight:650;cursor:pointer}
+button.primary{background:var(--blue);color:white;border-color:var(--blue)}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #e09c36;outline-offset:3px}
+button:disabled,input:disabled{opacity:.5;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.panel{min-width:0}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.data{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 12px}.data span{background:#e7eff8;border-radius:3px;padding:4px 8px;font-variant-numeric:tabular-nums}
+.data span.survives{background:#d5efe8;color:#006a59}.formula{background:#f1f5fa;padding:9px;border-left:3px solid var(--blue);font-size:14px;margin:8px 0}
+canvas{display:block;width:100%;height:285px}.legend{display:flex;gap:9px;flex-wrap:wrap;font-size:12px;margin:4px 0 7px}
+.legend i{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:4px;background:var(--color)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.metric{border:1px solid var(--line);padding:10px;background:white;border-radius:6px}
+.metric strong{display:block;font-size:clamp(22px,2.6vw,30px);color:var(--blue);font-variant-numeric:tabular-nums}.metric small{color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:5px 8px;text-align:right;border-bottom:1px solid #e5edf5}
+th{color:var(--blue);font-size:13px}th:first-child,td:first-child{text-align:left}.good{color:var(--teal);font-weight:650}.bad{color:#a94e43}
+.muted{color:var(--muted);font-size:13px}.question{margin-top:12px}.actions{display:flex;gap:8px;flex-wrap:wrap}.history{margin-bottom:12px}
+.bottom{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:1130px){.controls{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{grid-template-columns:1fr 1fr}.projection{grid-column:1/-1}}
+@media(max-width:650px){.controls{grid-template-columns:1fr 1fr}.grid,.bottom{grid-template-columns:1fr}.projection{grid-column:auto}.panel{padding:11px}canvas{height:250px}}
+@media(max-width:420px){.metrics{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><strong>RAME Lab · MIE1721H · Day 7</strong><a href="Week-3-System-Reliability-Draft.pdf#page=12">Open related slides ↗</a></header>
+<main>
+<h1>From a reliability curve to failure data</h1>
+<p class="intro">Project random levels onto a fitted reliability curve to generate lifetimes. <a href="Day-7-Distribution-Lab.html">Review PDF, CDF and inverse CDF ↗</a></p>
+<section class="controls" aria-label="Lab controls" id="sampling-controls">
+<div><label for="model">Lifetime model</label><select id="model"><option value="weibull">Weibull</option><option value="exponential">Exponential</option><option value="uniform">Uniform</option></select></div>
+<div><label for="beta">Shape β <output id="betaLabel">1.559</output></label><input id="beta" type="range" min=".5" max="4" step="any" value="1.5592961905573797"></div>
+<div><label for="eta">Scale η <output id="etaLabel">249.8 h</output></label><input id="eta" type="range" min="50" max="600" step="any" value="249.7888225429536"></div>
+<div><label for="age">Mission age <output id="ageLabel">250 h</output></label><input id="age" type="range" min="0" max="600" step="5" value="250"></div>
+<div><label for="uniform">Explore one draw U <output id="uLabel">0.3292</output></label><input id="uniform" type="range" min=".001" max=".999" step=".0001" value=".3292"></div>
+<div><label for="count">Target sample size</label><select id="count"><option>10</option><option>100</option><option>1000</option><option>10000</option></select></div>
+</section>
+<section class="panel history">
+<div class="row"><h2>Observed first-failure times (h)</h2><button id="resetFit" type="button">Restore fitted Weibull</button></div>
+<div id="data" class="data"></div>
+<div id="fit" class="formula"></div>
+<p class="muted">The fitted parameters use maximum likelihood for the complete observations. Changing β or η lets you explore a different Weibull model.</p>
+</section>
+<section class="panel">
+<div class="row"><h2>Generate independent component lifetimes</h2><div class="actions"><button id="draw" type="button">Draw another U</button><button id="animate" class="primary" type="button">Animate sampling</button><button id="resample" type="button">Generate new sample</button></div></div>
+<div class="row"><div id="inverse" class="formula"></div><strong id="progress" aria-live="polite"></strong></div>
+<p class="muted">The purple ray is your exploratory draw. Orange rays show the latest generated lifetimes. Animate to watch each projection contribute to the histogram and CDF.</p>
+<div class="grid">
+<section class="panel projection">
+<h2>1. Project through R(t)</h2>
+<canvas id="samplePlot" role="img" aria-label="Reliability curve and horizontal and vertical projections of uniform random numbers to lifetimes"></canvas>
+<div class="legend"><span><i style="--color:#087f6c"></i>Model R(t)</span><span><i style="--color:#af5b1b"></i>Sample rays</span><span><i style="--color:#7953ad"></i>Explore U</span></div>
+</section>
+<section class="panel">
+<h2>2. Lifetime density f(t)</h2>
+<canvas id="densityPlot" role="img" aria-label="Model lifetime density and normalized histogram of the generated lifetimes"></canvas>
+<div class="legend"><span><i style="--color:#087f6c"></i>Model PDF</span><span><i style="--color:#a9c4e5"></i>Sample histogram</span></div>
+<p id="densityNote" class="muted"></p>
+</section>
+<section class="panel">
+<h2>3. Failure probability F(t)</h2>
+<canvas id="cdfPlot" role="img" aria-label="Model cumulative distribution with sampled and historically observed empirical cumulative distributions"></canvas>
+<div class="legend"><span><i style="--color:#087f6c"></i>Model CDF</span><span><i style="--color:#2050a0"></i>Sample CDF</span><span><i style="--color:#8999aa"></i>Historical CDF</span></div>
+<p id="tailNote" class="muted"></p>
+</section>
+</div>
+</section>
+<div class="metrics" aria-live="polite">
+<div class="metric"><small>Observed survivor fraction</small><strong id="observed"></strong><small id="observedCount"></small></div>
+<div class="metric"><small>Model reliability</small><strong id="predicted"></strong><small id="expectedCount"></small></div>
+<div class="metric"><small>Simulated survivor fraction</small><strong id="simulated"></strong><small id="simulatedCount"></small></div>
+</div>
+<div class="bottom">
+<section class="panel">
+<h2>Generated lifetimes</h2>
+<table><thead><tr><th>Trial</th><th>Uniform U</th><th>Lifetime (h)</th><th>At mission age</th></tr></thead><tbody id="trials"></tbody></table>
+<p class="muted">Latest five completed trials shown. Each sample uses independent draws. Changing parameters or increasing the sample size reuses the existing draws.</p>
+</section>
+<section class="panel">
+<h2>Discuss</h2>
+<ul>
+<li>Predict how the generated lifetimes will change when you increase η or change β.</li>
+<li>Animate 10 draws, then generate 1,000. How does the sampled CDF change?</li>
+<li>Compare the observed, model and simulated fractions surviving the chosen mission age.</li>
+</ul>
+</section>
+</div>
+<p class="muted question">Teaching example created by Mohamed Abubakr Hassan for MIE1721H, based on the course's ten-pump example and Janet Lam's MIE469 Lecture 12. Independent complete lifetimes, no repair.</p>
+</main>
+<script>
+"use strict";
+const lifetimes=[25,75,100,150,175,225,275,325,400,500];
+const fittedBeta=1.5592961905573797, fittedEta=249.7888225429536;
+const mean=lifetimes.reduce((sum,t)=>sum+t,0)/lifetimes.length;
+const lower=Math.min(...lifetimes),upper=Math.max(...lifetimes);
+const byId=id=>document.getElementById(id);
+const uniformDraw=()=>{let u=Math.random();while(u===0)u=Math.random();return u;};
+const newDraws=()=>Array.from({length:10000},uniformDraw);
+const targetCount=()=>Number(byId("count").value);
+const pct=x=>(100*x).toFixed(1)+"%";
+const colors={model:"#087f6c",sample:"#2050a0",ray:"#af5b1b",explore:"#7953ad",history:"#8999aa",bar:"#a9c4e5"};
+let draws=newDraws(),visible=targetCount(),timer=null,phase=0;
+function chosenModel(){
+  const family=byId("model").value,beta=Number(byId("beta").value),eta=Number(byId("eta").value);
+  if(family==="exponential")return {
+    family,beta,eta,reliability:t=>Math.exp(-t/mean),density:t=>Math.exp(-t/mean)/mean,inverse:u=>-mean*Math.log(u),
+    description:"Fitted exponential: λ = 1 / 225 per h. R(t) = exp(−t / 225).",formula:"T = −225 ln(U)"
+  };
+  if(family==="uniform")return {
+    family,beta,eta,reliability:t=>Math.min(1,Math.max(0,(upper-t)/(upper-lower))),
+    density:t=>t>=lower&&t<=upper?1/(upper-lower):0,inverse:u=>upper-(upper-lower)*u,
+    description:"Fitted uniform: a = 25 h, b = 500 h. R(t) = (500 − t) / 475 within the interval.",formula:"T = 500 − 475 U"
+  };
+  const isFit=Math.abs(beta-fittedBeta)<1e-10&&Math.abs(eta-fittedEta)<1e-10;
+  return {family,beta,eta,reliability:t=>Math.exp(-Math.pow(t/eta,beta)),
+    density:t=>beta/eta*Math.pow(t/eta,beta-1)*Math.exp(-Math.pow(t/eta,beta)),
+    inverse:u=>eta*Math.pow(-Math.log(u),1/beta),
+    description:(isFit?"Fitted":"Selected")+" Weibull: β = "+beta.toFixed(3)+", η = "+eta.toFixed(1)+" h. R(t) = exp[−(t / η)^β].",
+    formula:"T = η [−ln(U)]^(1/β)"
+  };
+}
+function survivorFraction(values,t){return values.length?values.filter(v=>v>t).length/values.length:NaN;}
+function axes(canvas,extent,yMax,yLabel){
+  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+  const c=canvas.getContext("2d");c.scale(dpr,dpr);
+  const pad={left:width<350?54:62,right:14,top:14,bottom:43};
+  const x=t=>pad.left+(width-pad.left-pad.right)*t/extent;
+  const y=v=>height-pad.bottom-(height-pad.top-pad.bottom)*v/yMax;
+  c.font="12px Segoe UI, Arial";c.lineWidth=1;c.textBaseline="middle";
+  for(let i=0;i<=4;i++){
+    const value=yMax*i/4;
+    c.strokeStyle="#d3dfeb";c.beginPath();c.moveTo(x(0),y(value));c.lineTo(x(extent),y(value));c.stroke();
+    c.fillStyle="#52677a";c.textAlign="right";
+    const label=yMax===1?value.toFixed(2).replace(/0$/,"").replace(/\.$/,""):value===0?"0":value.toPrecision(2);
+    c.fillText(label,x(0)-6,y(value));
+  }
+  for(let i=0;i<=4;i++){
+    const t=extent*i/4;c.strokeStyle="#e8eef5";c.beginPath();c.moveTo(x(t),y(0));c.lineTo(x(t),y(yMax));c.stroke();
+    c.textAlign="center";c.fillStyle="#52677a";c.fillText(Math.round(t),x(t),y(0)+14);
+  }
+  c.strokeStyle="#536c85";c.beginPath();c.moveTo(x(0),y(yMax));c.lineTo(x(0),y(0));c.lineTo(x(extent),y(0));c.stroke();
+  c.fillStyle="#17314f";c.textAlign="center";c.fillText("Operating age t (h)",(x(0)+x(extent))/2,height-8);
+  c.save();c.translate(12,(y(yMax)+y(0))/2);c.rotate(-Math.PI/2);c.fillText(yLabel,0,0);c.restore();
+  c.save();c.beginPath();c.rect(x(0),y(yMax),x(extent)-x(0),y(0)-y(yMax));c.clip();
+  return {c,x,y,extent,yMax,finish:()=>c.restore()};
+}
+function stroke(chart,points,color,width=2,dash=[]){
+  const {c,x,y}=chart;c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);c.beginPath();
+  points.forEach(([t,v],i)=>i===0?c.moveTo(x(t),y(v)):c.lineTo(x(t),y(v)));
+  c.stroke();c.setLineDash([]);
+}
+function continuousPoints(fn,extent,start=0){
+  return Array.from({length:301},(_,i)=>{const t=start+(extent-start)*i/300;return [t,fn(t)];});
+}
+function plotEmpirical(chart,values,color,dash=[]){
+  if(!values.length)return;
+  const ordered=[...values].sort((a,b)=>a-b),points=[[0,0]];
+  let count=0;
+  for(const t of ordered){
+    if(t>chart.extent)break;
+    points.push([t,count/ordered.length],[t,++count/ordered.length]);
+  }
+  points.push([chart.extent,count/ordered.length]);stroke(chart,points,color,1.9,dash);
+}
+function ray(chart,u,t,color,fraction=1){
+  const {c,x,y}=chart;
+  const horizontal=Math.min(1,fraction*2),vertical=Math.max(0,fraction*2-1);
+  c.strokeStyle=color;c.lineWidth=1.5;c.setLineDash([4,3]);c.beginPath();
+  c.moveTo(x(0),y(u));c.lineTo(x(t*horizontal),y(u));
+  if(horizontal===1)c.lineTo(x(t),y(u*(1-vertical)));
+  c.stroke();c.setLineDash([]);
+  c.fillStyle=color;
+  if(horizontal===1){c.beginPath();c.arc(x(t),y(u),3,0,2*Math.PI);c.fill();}
+  if(vertical===1){c.beginPath();c.arc(x(t),y(0),3.2,0,2*Math.PI);c.fill();}
+}
+function projectionChart(model,extent,u,t,recent,active){
+  const chart=axes(byId("samplePlot"),extent,1,"R(t)");
+  stroke(chart,continuousPoints(model.reliability,extent),colors.model,2.6);
+  recent.forEach(({u,t})=>ray(chart,u,t,colors.ray));
+  if(active)ray(chart,active.u,active.t,colors.ray,phase);
+  ray(chart,u,t,colors.explore);
+  chart.finish();
+}
+function densityChart(model,values,extent){
+  const binCount=16,binWidth=extent/binCount,counts=Array(binCount).fill(0);
+  for(const t of values)if(t<=extent)counts[Math.min(binCount-1,Math.floor(t/binWidth))]++;
+  const densities=counts.map(count=>values.length?count/(values.length*binWidth):0);
+  const singular=model.family==="weibull"&&model.beta<1;
+  const points=model.family==="uniform"?[[0,0],[lower,0],[lower,1/(upper-lower)],[upper,1/(upper-lower)],[upper,0],[extent,0]]:
+    continuousPoints(model.density,extent,singular?extent/1200:0);
+  const max=Math.max(...densities,...points.map(point=>point[1]));
+  const unit=Math.pow(10,Math.floor(Math.log10(max)));
+  const yMax=Math.ceil(max*1.06/unit)*unit;
+  const chart=axes(byId("densityPlot"),extent,yMax,"f(t)");
+  const {c,x,y}=chart;c.fillStyle=colors.bar;c.strokeStyle="#5479ae";c.lineWidth=.7;
+  densities.forEach((value,i)=>{const left=x(i*binWidth),right=x((i+1)*binWidth);c.fillRect(left,y(value),right-left,y(0)-y(value));c.strokeRect(left,y(value),right-left,y(0)-y(value));});
+  stroke(chart,points,colors.model,2.5);chart.finish();
+  byId("densityNote").textContent=singular?"For β < 1 the PDF rises without bound near zero; the curve starts just above zero. Bar area is the share of all completed lifetimes.":"Bar area = count in bin ÷ sample size.";
+}
+function cdfChart(model,values,extent,age){
+  const chart=axes(byId("cdfPlot"),extent,1,"F(t)");
+  plotEmpirical(chart,lifetimes,colors.history,[4,3]);
+  plotEmpirical(chart,values,colors.sample);
+  stroke(chart,continuousPoints(t=>1-model.reliability(t),extent),colors.model,2.5);
+  stroke(chart,[[age,0],[age,1]],colors.ray,1,[4,3]);chart.finish();
+}
+function render(){
+  const model=chosenModel(),age=Number(byId("age").value),u=Number(byId("uniform").value),n=targetCount();
+  const completed=draws.slice(0,visible),sampled=completed.map(model.inverse),crossing=model.inverse(u),prediction=model.reliability(age);
+  const recent=completed.slice(-4).map((value,i)=>({u:value,t:sampled[sampled.length-Math.min(4,sampled.length)+i]}));
+  const active=phase&&visible<n?{u:draws[visible],t:model.inverse(draws[visible])}:null;
+  const extent=Math.ceil(Math.max(600,age,crossing,model.inverse(.01),...recent.map(d=>d.t),active?active.t:0)/200)*200;
+  byId("beta").disabled=byId("eta").disabled=model.family!=="weibull";
+  byId("betaLabel").value=model.beta.toFixed(3);byId("etaLabel").value=model.eta.toFixed(1)+" h";
+  byId("ageLabel").value=age+" h";byId("uLabel").value=u.toFixed(4);
+  byId("data").replaceChildren(...lifetimes.map(t=>{const item=document.createElement("span");item.textContent=t;item.className=t>age?"survives":"";return item;}));
+  byId("fit").textContent=model.description;
+  byId("inverse").textContent=model.formula+" = "+crossing.toFixed(1)+" h";
+  byId("progress").textContent=visible+" / "+n+" lifetimes generated";
+  byId("trials").replaceChildren(...sampled.slice(-5).map((t,i)=>{
+    const idx=sampled.length-Math.min(5,sampled.length)+i,row=document.createElement("tr");
+    [idx+1,draws[idx].toFixed(4),t.toFixed(1),t>age?"Survives":"Failed"].forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;if(j===3)td.className=t>age?"good":"bad";row.append(td);});
+    return row;
+  }));
+  const observed=survivorFraction(lifetimes,age),simulated=survivorFraction(sampled,age);
+  byId("observed").textContent=pct(observed);byId("observedCount").textContent=Math.round(observed*10)+" of 10 observed pumps";
+  byId("predicted").textContent=pct(prediction);byId("expectedCount").textContent=(n*prediction).toFixed(1)+" expected of "+n;
+  byId("simulated").textContent=visible?pct(simulated):"—";byId("simulatedCount").textContent=visible?Math.round(simulated*visible)+" of "+visible+" completed pumps":"Waiting for first projection";
+  projectionChart(model,extent,u,crossing,recent,active);
+  densityChart(model,sampled,extent);cdfChart(model,sampled,extent,age);
+  const outside=sampled.filter(t=>t>extent).length;
+  byId("tailNote").textContent=outside?outside+" sampled lifetimes extend beyond the plotted age; they remain in the CDF denominator.":"Empirical CDF = fraction of completed draws failing by age t.";
+}
+function stopAnimation(){
+  if(timer!==null)clearInterval(timer);timer=null;
+  byId("animate").textContent=visible<targetCount()?"Resume sampling":"Animate sampling";
+}
+function advance(){
+  const n=targetCount();
+  if(visible<Math.min(n,5)||n<=10){
+    phase=Math.min(1,phase+.25);
+    if(phase===1){visible++;phase=0;}
+  }else{visible=Math.min(n,visible+Math.max(1,Math.ceil((n-5)/25)));}
+  if(visible===n){phase=0;stopAnimation();}
+  render();
+}
+byId("animate").addEventListener("click",()=>{
+  if(timer!==null){stopAnimation();return;}
+  if(visible===targetCount()){visible=0;phase=0;render();}
+  byId("animate").textContent="Pause sampling";timer=setInterval(advance,115);
+});
+byId("resample").addEventListener("click",()=>{draws=newDraws();visible=targetCount();phase=0;stopAnimation();render();});
+byId("count").addEventListener("input",()=>{visible=targetCount();phase=0;stopAnimation();render();});
+for(const id of ["model","beta","eta","age","uniform"])byId(id).addEventListener("input",render);
+byId("draw").addEventListener("click",()=>{byId("uniform").value=.001+.998*uniformDraw();render();});
+byId("resetFit").addEventListener("click",()=>{byId("model").value="weibull";byId("beta").value=fittedBeta;byId("eta").value=fittedEta;render();});
+window.addEventListener("resize",render);
+render();
+</script>
+</body>
+</html>
+

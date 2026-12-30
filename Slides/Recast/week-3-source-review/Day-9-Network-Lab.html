@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAME Lab | Monte Carlo network reliability</title>
+<style>
+:root{--blue:#2050a0;--ink:#17314f;--teal:#087f6c;--red:#b54840;--muted:#52677a;--line:#c9d9e8;--paper:#f3f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 "Segoe UI",Arial,sans-serif}
+header{background:#173d78;color:white;padding:12px max(20px,calc((100vw - 1440px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header a{color:white}
+main{max-width:1440px;margin:auto;padding:22px 18px 36px}h1{font-size:clamp(26px,3vw,36px);line-height:1.15;margin:0 0 5px}h2{font-size:19px;color:var(--blue);margin:0 0 8px}h3{font-size:16px;color:var(--blue);margin:8px 0}p{margin:5px 0 12px}.muted,.intro{color:var(--muted)}.small{font-size:13px}
+.panel{background:white;border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0;margin-top:12px}.controls{display:grid;grid-template-columns:minmax(240px,1.6fr) 1fr 1fr;gap:18px;align-items:start}
+label{font-weight:650;display:flex;justify-content:space-between;gap:8px}output{color:var(--blue);font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}select,input,button{font:inherit}select,input[type=range]{display:block;width:100%;margin:7px 0 4px}input[type=range]{accent-color:var(--blue)}
+button,select{padding:8px 12px;border:1px solid #aac1dc;border-radius:5px;background:white;color:var(--ink)}button{font-weight:650;cursor:pointer}button.primary{background:var(--blue);color:white;border-color:var(--blue)}button:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #e09c36;outline-offset:3px}a{color:var(--blue);font-weight:650}
+.single-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:14px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.diagram{width:100%;height:clamp(280px,43vh,410px);display:block}.legend{display:flex;flex-wrap:wrap;gap:7px 16px;font-size:13px;margin-bottom:9px}.legend i{display:inline-block;width:19px;height:3px;background:var(--color);margin-right:5px;vertical-align:middle}.legend .failed-key{background:none;border-top:3px dashed var(--red)}
+.status{font-size:13px;font-weight:700;border-radius:5px;padding:5px 9px;display:inline-block}.status.up{background:#e2f2ec;color:#086b56}.status.down{background:#fbe9e5;color:#a0352e}.readout{font-size:15px;margin:8px 0}.readout strong{color:var(--blue);font-variant-numeric:tabular-nums}
+.history-track{height:22px;background:#e7edf3;position:relative;margin:12px 4px 6px;border-radius:4px;overflow:hidden}.history-track span{height:100%;position:absolute;top:0;left:0}.history-track .up{background:var(--teal)}.history-track .down{background:var(--red)}.history-track i{position:absolute;top:0;bottom:0;width:3px;background:#17314f}.track-labels{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.table-wrap{max-height:365px;overflow:auto;border:1px solid var(--line);border-radius:5px;margin-top:9px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}thead{position:sticky;top:0;background:#edf3f8}th,td{padding:6px 10px;text-align:right;border-bottom:1px solid #e5edf5;white-space:nowrap}th{font-size:13px;color:var(--blue)}th:first-child,td:first-child{text-align:left}.failed-row{background:#fbeeea}.working-text{color:var(--teal);font-weight:650}.failed-text{color:#a0352e;font-weight:650}
+.batch-controls{display:grid;grid-template-columns:minmax(140px,210px) auto 1fr;align-items:end;gap:14px;margin:10px 0}.batch-controls p{margin:0}.results[hidden]{display:none}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}.metric{border:1px solid var(--line);border-radius:6px;padding:11px}.metric strong{display:block;font-size:clamp(19px,2.4vw,29px);line-height:1.25;color:var(--blue);font-variant-numeric:tabular-nums}.metric small{color:var(--muted)}
+.curve{display:block;width:100%;height:310px}.network-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin:12px 0}.mini{border:1px solid var(--line);border-radius:6px;padding:7px;background:#f8fbfd;min-width:0}.mini.up{border-color:#a3d2c4}.mini.down{border-color:#e2b1ac}.mini canvas{display:block;width:100%;height:122px}.mini .row{gap:3px;font-size:12px}.mini .row strong{font-variant-numeric:tabular-nums}.pager{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}.math{font-family:"Cambria Math",Georgia,serif;font-size:22px;line-height:1.2;color:var(--ink)}.math sub{font-size:.6em}.fit-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:9px 0}.fit-card{border:1px solid var(--line);border-radius:6px;padding:10px;font-variant-numeric:tabular-nums}.fit-card strong{display:block;margin-bottom:3px}.removed-key{font-weight:bold;color:var(--muted);margin-right:5px}
+.batch-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}.batch-view{padding:12px;border:1px solid var(--line);border-radius:6px;min-width:0}.batch-view h3:first-child{margin-top:0}.density-view{position:sticky;top:12px}.view-modes{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.view-modes button[aria-pressed=true]{background:#e7eef9;color:var(--blue);border-color:var(--blue)}.batch-view .metric{padding:8px}.batch-view .metrics{gap:6px}.batch-view .metric strong{font-size:clamp(16px,1.8vw,23px)}.batch-clock:has(input:disabled) label{color:var(--muted)}.batch-clock .actions button{font-size:13px;padding:6px 9px}.batch-view .network-grid{grid-template-columns:repeat(auto-fill,minmax(125px,1fr))}.batch-view .mini canvas{height:105px}.failure-controls{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:8px;margin:12px 0 6px}.failure-controls input{display:block;width:100%;padding:7px;border:1px solid #aac1dc;border-radius:5px;color:var(--ink);margin-top:5px;font-variant-numeric:tabular-nums}.failure-controls label{display:block;font-size:13px}.selection-summary{background:#f0eafa;border-left:3px solid #7654a6;padding:9px 11px;color:#492e73;border-radius:3px;margin:10px 0;font-variant-numeric:tabular-nums}.density-view .curve{cursor:crosshair;touch-action:none}.empty-grid{grid-column:1/-1;padding:20px;text-align:center;color:var(--muted);background:#f3f7fb;border-radius:6px}.mini .trigger{font-size:11px;color:#a0352e}.mode-note{margin:8px 0}.batch-view .legend{margin-top:10px}.batch-controls .actions{align-self:end}
+@media(max-width:1000px){.batch-layout{grid-template-columns:1fr}.density-view{position:static;grid-row:1}.batch-view .network-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.batch-controls{grid-template-columns:minmax(130px,200px) 1fr}.batch-controls>p{grid-column:1/-1}}
+@media(max-width:900px){.single-layout{grid-template-columns:1fr}.controls{grid-template-columns:1fr 1fr}.controls>div:first-child{grid-column:1/-1}.table-wrap{max-height:265px}}
+@media(max-width:540px){main{padding:15px 10px}.panel{padding:11px}.controls,.batch-controls{grid-template-columns:1fr}.controls>div:first-child{grid-column:auto}.metrics{grid-template-columns:1fr 1fr}.metric:last-child{grid-column:1/-1}.network-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.curve{height:240px}.diagram{height:315px}}
+@media(max-width:540px){.batch-view{padding:9px}.failure-controls{grid-template-columns:1fr 1fr}.failure-controls button{grid-column:1/-1}.batch-view .network-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><strong>RAME Lab · MIE1721H · Day 9</strong><a href="Week-3-System-Reliability-Draft.pdf#page=42">Open related slides ↗</a></header>
+<main>
+<h1>Monte Carlo simulation of a reliability network</h1>
+<p class="intro">A 5 × 5 network has 34 independent, non-repairable links. Six links are permanently absent. Flow enters at the lower-left inlet and exits through any of the three marked right-edge junctions.</p>
+<section class="panel controls" aria-label="Network and lifetime model">
+  <div><label for="rule">System operating requirement</label><select id="rule"><option value="one">One working route</option><option value="two" selected>Two non-overlapping routes</option></select><p id="ruleDescription" class="small muted"></p></div>
+  <div><label for="beta">Weibull shape β <output id="betaValue">1.5</output></label><input id="beta" type="range" min=".5" max="4" value="1.5" step=".1"></div>
+  <div><label for="eta">Weibull scale η <output id="etaValue">100 h</output></label><input id="eta" type="range" min="40" max="400" value="100" step="10"><p class="small muted">Link lifetime: Tᵢ = η[−ln(Uᵢ)]<sup>1/β</sup></p></div>
+</section>
+<section class="panel" aria-labelledby="singleTitle">
+  <div class="row"><h2 id="singleTitle">1. Sample and follow one network</h2><button id="sample" class="primary" type="button">Sample all 34 links</button></div>
+  <div class="single-layout">
+    <div>
+      <canvas id="network" class="diagram" role="img" aria-label="Sampled grid network"></canvas>
+      <div class="legend"><span><i style="--color:#087f6c"></i>Eligible link</span><span><i style="--color:#6f93c4"></i>Other working link</span><span><i class="failed-key"></i>Failed link</span><span><span class="removed-key">×</span>Permanently absent</span></div>
+      <p class="small muted">Green shows every link belonging to at least one valid route configuration. Individual eligible links may belong to different pairs of routes.</p>
+      <div class="row"><strong id="networkStatus" class="status up">System working</strong><span id="linkCount" class="muted small"></span></div>
+      <p id="stateExplanation" class="readout"></p>
+      <label for="historyAge">Operating age t <output id="historyAgeValue">0 h</output></label><input id="historyAge" type="range" min="0" max="100" step="any" value="0" aria-label="Operating age of sampled network">
+      <div class="actions"><button id="play" class="primary" type="button">Play one network history</button><button id="previousEvent" type="button">Previous failure</button><button id="nextEvent" type="button">Next failure</button><button id="resetClock" type="button">Reset clock</button></div>
+      <h3>Equivalent system history</h3>
+      <div class="history-track" aria-label="Observed system operating history"><span id="historyUp" class="up"></span><span id="historyDown" class="down"></span><i id="clockMarker"></i></div>
+      <div class="track-labels"><span>0 h</span><span id="historyMax"></span></div>
+      <p id="lifetimeResult" class="readout" aria-live="polite"></p>
+    </div>
+    <div>
+      <h3>Sampled link lifetimes</h3><p class="small muted">Each existing link has its own independent random draw Uᵢ and failure age Tᵢ. Permanently absent links L08, L13, L21, L28, L33 and L35 have no sampled lifetime.</p>
+      <div class="table-wrap"><table><thead><tr><th>Link ID</th><th>Uᵢ</th><th>Tᵢ (h)</th><th>At age t</th></tr></thead><tbody id="linkRows"></tbody></table></div>
+      <p id="lastFailure" class="small muted" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+<section class="panel" aria-labelledby="batchTitle">
+  <h2 id="batchTitle">2. Zoom out — repeat the network experiment</h2>
+  <p>Predict how requiring a second non-overlapping route affects system lifetime. Generate new histories and fit a distribution to their first failure ages.</p>
+  <div class="batch-controls"><div><label for="sampleCount">Number of systems N</label><select id="sampleCount"><option>10</option><option>50</option><option selected>100</option><option>500</option><option>1000</option><option>5000</option></select></div><div class="actions"><button id="runBatch" class="primary" type="button">Simulate N network histories</button><button id="clearHistories" type="button" disabled>Clear histories</button></div><p id="batchStatus" class="muted small" role="status">Run 1 uses the sampled network above. Independent draws are reused across comparisons.</p></div>
+  <div id="batchResults" class="results" hidden>
+    <div class="view-modes" aria-label="Sampled system view"><button id="commonMode" type="button" aria-pressed="true">Common mission age</button><button id="failureMode" type="button" aria-pressed="false">Inspect failures</button></div>
+    <div class="batch-layout">
+      <section class="batch-view" aria-labelledby="sampledTitle">
+        <h3 id="sampledTitle">Sampled systems at the same mission age</h3>
+        <div class="batch-clock">
+          <label for="batchAge">Common mission age t <output id="batchAgeValue"></output></label><input id="batchAge" type="range" min="0" max="100" step="any" value="0">
+          <div class="actions"><button id="playBatch" class="primary" type="button">▶ Play all histories</button><button id="resetBatchClock" type="button">↺ Reset to 0 h</button></div>
+        </div>
+        <div id="missionMetrics">
+          <div class="metrics"><div class="metric"><small>Systems still working</small><strong id="survivors"></strong><small id="survivorDetail"></small></div><div class="metric"><small>System reliability <span class="math" aria-label="Estimated system reliability at age t">R&#770;<sub>S</sub>(t)</span></small><strong id="reliabilityValue"></strong><small>Survivors / N</small></div><div class="metric"><small>Monte Carlo standard error</small><strong id="standardError"></strong><small>percentage points</small><br><small id="standardErrorProbability"></small></div></div>
+          <p class="small muted">Standard error measures sampling precision. For example, 60% to 65% is a difference of 5 percentage points.</p>
+        </div>
+        <p id="failureSummary" class="selection-summary" role="status" hidden></p>
+        <p id="viewNote" class="small muted mode-note">All networks are shown at the same operating age.</p>
+        <div class="legend"><span id="eligibleKey"><i style="--color:#087f6c"></i>Eligible</span><span><i style="--color:#6f93c4"></i>Other working</span><span><i class="failed-key"></i>Previously failed</span><span id="routeOneKey" hidden><i style="--color:#087f6c"></i>Last route 1</span><span id="routeTwoKey" hidden><i style="--color:#7654a6"></i>Last route 2</span><span id="triggerKey" hidden><strong style="color:#b54840;font-size:17px">×</strong> Link failing at Tₛ</span></div>
+        <div id="networkGrid" class="network-grid"></div>
+        <div class="pager"><button id="previousPage" type="button">← Previous</button><span id="pageInfo" class="small muted"></span><button id="nextPage" type="button">Next →</button></div>
+      </section>
+      <section class="batch-view density-view" aria-labelledby="densityTitle">
+        <h3 id="densityTitle">System time-to-failure distribution</h3>
+        <p class="small">Each run contributes one first failure age. Click a histogram bin or drag over a time window to inspect its systems.</p>
+        <canvas id="lifetimeDensity" class="curve" role="img" aria-label="Interactive histogram of simulated system lifetimes with fitted Weibull density. Select a time window with the controls below."></canvas>
+        <div class="legend"><span><i style="--color:#6f93c4"></i>Sampled lifetime density</span><span><i style="--color:#087f6c"></i>Weibull fit</span><span><i style="--color:#7654a6"></i>Selected failures</span></div>
+        <form id="failureRange" class="failure-controls" aria-label="Select failures by time">
+          <label>From (h)<input id="failureStart" type="number" min="0" step="any" required></label>
+          <label>To (h)<input id="failureEnd" type="number" min="0" step="any" required></label>
+          <button type="submit">Show failures</button>
+        </form>
+        <p class="small muted">Enter the same age in both fields to match failure times to 0.01 h.</p>
+        <p id="rangeError" class="small failed-text" role="alert" hidden></p>
+        <div id="fitSummary" class="fit-summary"></div>
+        <p id="fitNote" class="small muted"></p>
+      </section>
+    </div>
+  </div>
+</section>
+<section class="panel"><h2>Discuss</h2><p>With the default Weibull link model (β = 1.5, η = 100 h), can the two-route system reach 90% reliability at 14 h? Think about what must work near the inlet.</p><p>Are all links equally important? Inspect several failure configurations. If you could move a link, or make one existing link more reliable, which change would you test?</p></section>
+<p class="small muted">Teaching example created by Mohamed Abubakr Hassan for MIE1721H. Junctions are assumed perfect, links fail independently, and no repairs occur.</p>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const NODES=25,SIDE=5,SOURCE=0;
+// The three junctions at the ends of L18 and L27.
+const outlets=new Set([9,14,19]);
+const terminalMask=Array.from(outlets).reduce((mask,node)=>mask|(1<<node),1<<SOURCE);
+const absentIDs=new Set([8,13,21,28,33,35]);
+const absentEdges=[],edges=[],adjacency=Array.from({length:NODES},()=>[]);
+let linkNumber=0;
+function addEdge(a,b){
+  const number=++linkNumber,id=`L${String(number).padStart(2,"0")}`;
+  if(absentIDs.has(number)){absentEdges.push({a,b,id});return;}
+  const index=edges.length,edge={index,a,b,id};
+  edges.push(edge);adjacency[a].push({node:b,index});adjacency[b].push({node:a,index});
+}
+for(let row=0;row<SIDE;row++)for(let col=0;col<SIDE;col++){
+  const node=row*SIDE+col;
+  if(col<SIDE-1)addEdge(node,node+1);
+  if(row<SIDE-1)addEdge(node,node+SIDE);
+}
+const fullMask={lo:-1,hi:(1<<(edges.length-32))-1};
+function buildRouteCandidates(){
+  const paths=[];
+  function visit(node,visited,lo,hi){
+    // A route ends at the first designated outlet it reaches.
+    if(outlets.has(node)){paths.push({outlet:node,nodes:visited&~terminalMask,lo,hi});return;}
+    for(const next of adjacency[node]){
+      if(visited&(1<<next.node))continue;
+      const lower=next.index<32?lo|(1<<next.index):lo;
+      const upper=next.index>=32?hi|(1<<(next.index-32)):hi;
+      visit(next.node,visited|(1<<next.node),lower,upper);
+    }
+  }
+  visit(SOURCE,1<<SOURCE,0,0);
+  const two=[];
+  for(let i=0;i<paths.length;i++)for(let j=i+1;j<paths.length;j++){
+    const a=paths[i],b=paths[j];
+    if(a.outlet===b.outlet||(a.nodes&b.nodes))continue;
+    two.push({lo:a.lo|b.lo,hi:a.hi|b.hi,routes:[a,b]});
+  }
+  return {one:paths,two};
+}
+const candidates=buildRouteCandidates();
+function findSupport(rule,mask){
+  return candidates[rule].find(path=>(mask.lo&path.lo)===path.lo&&(mask.hi&path.hi)===path.hi);
+}
+function eligibleLinks(rule,mask){
+  let lo=0,hi=0,count=0;
+  for(const path of candidates[rule]){
+    if((mask.lo&path.lo)!==path.lo||(mask.hi&path.hi)!==path.hi)continue;
+    lo|=path.lo;hi|=path.hi;count++;
+  }
+  return {lo,hi,count};
+}
+function workingMask(lifetimes,age,includeAtAge=false){
+  let lo=0,hi=0;
+  lifetimes.forEach((time,i)=>{
+    if(time<age||(!includeAtAge&&time===age))return;
+    if(i<32)lo|=1<<i;else hi|=1<<(i-32);
+  });
+  return {lo,hi};
+}
+const isWorking=(mask,i)=>i<32?Boolean(mask.lo&(1<<i)):Boolean(mask.hi&(1<<(i-32)));
+function routesBeforeFailure(lifetimes,failureTime,rule){
+  const support=findSupport(rule,workingMask(lifetimes,failureTime,true));
+  return support?(support.routes||[support]):[];
+}
+function failureEvents(lifetimes){
+  const order=edges.map(edge=>edge.index).sort((a,b)=>lifetimes[a]-lifetimes[b]);
+  const events=[];let {lo,hi}=fullMask;
+  for(const index of order){
+    if(index<32)lo&=~(1<<index);else hi&=~(1<<(index-32));
+    const time=lifetimes[index],last=events.at(-1);
+    if(last&&last.time===time){last.lo=lo;last.hi=hi;last.links.push(index);}
+    else events.push({time,lo,hi,links:[index]});
+  }
+  return events;
+}
+function systemLifetime(events,rule){
+  // Once the operating rule becomes false, removing more links cannot restore it.
+  let left=0,right=events.length-1;
+  while(left<right){
+    const middle=Math.floor((left+right)/2);
+    if(findSupport(rule,events[middle]))left=middle+1;else right=middle;
+  }
+  return events[left].time;
+}
+const newDraws=()=>Array.from({length:edges.length},()=>Math.max(Number.MIN_VALUE,Math.random()));
+const sampleLifetimes=(draws,beta,eta)=>draws.map(u=>eta*Math.pow(-Math.log(u),1/beta));
+const formatAge=t=>`${Number(t.toFixed(2))} h`;
+const pct=x=>(100*x).toFixed(1)+"%";
+const ruleDescriptions={one:"At least one working route connects the inlet to one of the three designated outlets.",two:"Two working routes must reach different designated outlets. They may share the inlet only. Adjacent junctions are allowed."};
+const colors={ink:"#17314f",working:"#6f93c4",failed:"#b54840",eligible:"#087f6c",routeTwo:"#7654a6",grid:"#dce5ec"};
+let draws=newDraws(),batchDraws=[],single=null,age=0,timer=null,batch=null,batchAge=0,page=0,batchToken=0;
+let batchTimer=null,batchView="age",failureSelection=null,failureRuns=[],densityPlot=null,plotDrag=null;
+const pageSize=12;
+function selectedModel(){return {beta:Number($("beta").value),eta:Number($("eta").value),rule:$("rule").value};}
+function prepareCanvas(canvas){
+  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+  const c=canvas.getContext("2d");c.scale(dpr,dpr);return {c,width,height};
+}
+function drawNetwork(canvas,lifetimes,time,{labels=false,eligible=null,triggerTime=null,priorRoutes=[]}={}){
+  const {c,width,height}=prepareCanvas(canvas),margin=labels?33:8;
+  const span=Math.max(10,Math.min(width-2*margin,height-2*margin)),step=span/4;
+  const x0=(width-span)/2,y0=(height+span)/2;
+  const point=node=>[x0+(node%SIDE)*step,y0-Math.floor(node/SIDE)*step];
+  const mask=workingMask(lifetimes,time);
+  const pad=labels?8:4;
+  c.fillStyle="#e8f3f0";
+  c.fillRect(x0-pad,y0-pad,2*pad,2*pad);
+  c.fillRect(x0+span-pad,y0-3*step-pad,2*pad,2*step+2*pad);
+  function drawEdge(edge,color,width,dashed=false){
+    const [x1,y1]=point(edge.a),[x2,y2]=point(edge.b);
+    c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dashed?(labels?[5,4]:[2,2]):[]);
+    c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();c.setLineDash([]);
+  }
+  for(const edge of edges)drawEdge(edge,isWorking(mask,edge.index)?colors.working:colors.failed,labels?1.9:1.3,!isWorking(mask,edge.index));
+  if(eligible)for(const edge of edges){if(isWorking(eligible,edge.index))drawEdge(edge,colors.eligible,labels?3.7:2.2);}
+  priorRoutes.forEach((route,index)=>{
+    for(const edge of edges)if(isWorking(route,edge.index))drawEdge(edge,index===0?colors.eligible:colors.routeTwo,labels?3.7:3);
+  });
+  if(triggerTime!==null)for(const edge of edges){
+    if(lifetimes[edge.index]!==triggerTime)continue;
+    const [x1,y1]=point(edge.a),[x2,y2]=point(edge.b),x=(x1+x2)/2,y=(y1+y2)/2;
+    const size=labels?5:4;
+    c.beginPath();c.moveTo(x-size,y-size);c.lineTo(x+size,y+size);c.moveTo(x-size,y+size);c.lineTo(x+size,y-size);
+    c.strokeStyle="#fff";c.lineWidth=4;c.stroke();c.strokeStyle=colors.failed;c.lineWidth=2.5;c.stroke();
+  }
+  if(labels)for(const edge of absentEdges){
+    const [x1,y1]=point(edge.a),[x2,y2]=point(edge.b),x=(x1+x2)/2,y=(y1+y2)/2;
+    c.strokeStyle="#a8b0b8";c.lineWidth=1.4;c.beginPath();c.moveTo(x-4,y-4);c.lineTo(x+4,y+4);c.moveTo(x+4,y-4);c.lineTo(x-4,y+4);c.stroke();
+  }
+  for(let node=0;node<NODES;node++){
+    const [x,y]=point(node);c.fillStyle=colors.ink;c.beginPath();c.arc(x,y,labels?3.2:1.8,0,2*Math.PI);c.fill();
+  }
+  if(labels){
+    c.strokeStyle=colors.eligible;c.lineWidth=1.4;
+    for(const outlet of outlets){
+      const [x,y]=point(outlet);
+      c.beginPath();c.moveTo(x+4,y);c.lineTo(x+17,y);c.moveTo(x+12,y-4);c.lineTo(x+17,y);c.lineTo(x+12,y+4);c.stroke();
+    }
+  }
+  if(labels){
+    c.font=`600 ${width<360?9:11}px Segoe UI, Arial`;c.textAlign="center";c.textBaseline="middle";
+    for(const edge of edges){
+      const [x1,y1]=point(edge.a),[x2,y2]=point(edge.b),horizontal=y1===y2;
+      const x=(x1+x2)/2+(horizontal?0:12),y=(y1+y2)/2+(horizontal?-9:0);
+      c.fillStyle=isWorking(mask,edge.index)?colors.ink:colors.failed;
+      c.strokeStyle="rgba(255,255,255,.95)";c.lineWidth=3;c.strokeText(edge.id,x,y);c.fillText(edge.id,x,y);
+    }
+    c.font="600 13px Segoe UI, Arial";c.fillStyle=colors.ink;c.textAlign="center";
+    c.fillText("Inlet",x0,y0+21);c.textAlign="right";c.fillText("3 outlets",x0+span+17,y0-span-21);
+  }
+}
+function stopPlayback(){if(timer!==null)clearInterval(timer);timer=null;$("play").textContent="Play one network history";}
+function rebuildSingle(){
+  stopPlayback();const {beta,eta,rule}=selectedModel();
+  const lifetimes=sampleLifetimes(draws,beta,eta),events=failureEvents(lifetimes);
+  const failureTime=systemLifetime(events,rule),lastTime=events.at(-1).time;
+  const nextTime=events.find(event=>event.time>failureTime)?.time||failureTime;
+  const maxAge=Math.min(lastTime,Math.max(1.5*failureTime,nextTime));
+  single={lifetimes,events,failureTime,rule,maxAge};
+  age=0;$("historyAge").max=single.maxAge;$("historyMax").textContent=formatAge(single.maxAge);
+  $("betaValue").value=beta;$("etaValue").value=`${eta} h`;$("ruleDescription").textContent=ruleDescriptions[rule];
+  renderSingle();
+}
+function renderSingle(){
+  const mask=workingMask(single.lifetimes,age),eligible=eligibleLinks(single.rule,mask),support=eligible.count>0;
+  const fallback=!support&&single.rule!=="one"?findSupport("one",mask):undefined;
+  drawNetwork($("network"),single.lifetimes,age,{labels:true,eligible});
+  $("network").setAttribute("aria-label",`Network at ${formatAge(age)}, ${support?"working":"failed"}, ${single.rule} route requirement`);
+  $("historyAge").value=age;$("historyAgeValue").value=formatAge(age);
+  const count=single.lifetimes.filter(time=>time>age).length;
+  $("networkStatus").textContent=support?"System working":"System failed";$("networkStatus").className=`status ${support?"up":"down"}`;
+  $("linkCount").textContent=`${count} links working / ${edges.length}`;
+  const eligibleCount=edges.filter(edge=>isWorking(eligible,edge.index)).length;
+  const configuration=single.rule==="one"?"working routes":"non-overlapping route pairs";
+  $("stateExplanation").textContent=support?`${eligible.count.toLocaleString()} valid ${configuration} use ${eligibleCount} eligible links.`:(fallback?"At least one route still reaches an outlet, but there is no valid non-overlapping pair.":"No route reaches a designated outlet.");
+  $("linkRows").innerHTML=edges.map(edge=>{
+    const time=single.lifetimes[edge.index],working=time>age;
+    return `<tr class="${working?"":"failed-row"}"><td>${edge.id}</td><td>${draws[edge.index].toFixed(4)}</td><td>${time.toFixed(2)}</td><td class="${working?"working-text":"failed-text"}">${working?"Working":"Failed"}</td></tr>`;
+  }).join("");
+  const last=single.events.filter(event=>event.time<=age).at(-1);
+  $("lastFailure").textContent=last?`Most recent failure: ${last.links.map(index=>edges[index].id).join(", ")} at ${formatAge(last.time)}.`:"All links are working at age zero.";
+  const elapsed=100*age/single.maxAge,up=100*Math.min(age,single.failureTime)/single.maxAge;
+  const observedDown=age>=single.failureTime?100-up:0;
+  $("historyUp").style.width=`${up}%`;$("historyDown").style.left=`${up}%`;$("historyDown").style.width=`${observedDown}%`;$("clockMarker").style.left=`${elapsed}%`;
+  $("lifetimeResult").textContent=age>=single.failureTime?`Recorded system lifetime Tₛ = ${formatAge(single.failureTime)}.`:"Continue the history until the system first fails.";
+  $("previousEvent").disabled=age===0;$("nextEvent").disabled=!single.events.some(event=>event.time>age&&event.time<=single.maxAge);
+}
+function setAge(value){age=Math.max(0,Math.min(single.maxAge,value));renderSingle();}
+function nextFailure(){const next=single.events.find(event=>event.time>age&&event.time<=single.maxAge);if(next)setAge(next.time);}
+function previousFailure(){const prior=single.events.filter(event=>event.time<age).at(-1);setAge(prior?.time||0);}
+function playHistory(){
+  if(timer!==null){stopPlayback();return;}
+  if(age>=single.failureTime)setAge(0);
+  $("play").textContent="Pause history";
+  timer=setInterval(()=>{nextFailure();if(age>=single.failureTime||age>=single.maxAge)stopPlayback();},450);
+}
+function clearBatch(message){
+  stopBatchPlayback();batchToken++;batch=null;batchAge=0;page=0;batchView="age";
+  failureSelection=null;failureRuns=[];densityPlot=null;plotDrag=null;
+  $("batchResults").hidden=true;$("networkGrid").replaceChildren();$("runBatch").disabled=false;
+  $("clearHistories").disabled=batchDraws.length===0;$("batchStatus").textContent=message;
+}
+function changeModel(){rebuildSingle();clearBatch("Configuration updated. Simulate again to estimate reliability for this operating requirement and lifetime model.");}
+function fitWeibull(times){
+  const n=times.length;
+  if(times[0]===times.at(-1))return null;
+  const logs=times.map(Math.log),maxLog=logs.at(-1),meanLog=logs.reduce((sum,t)=>sum+t,0)/n;
+  function shapeTerms(beta){
+    let weightSum=0,weightedLogSum=0;
+    for(const log of logs){const weight=Math.exp(beta*(log-maxLog));weightSum+=weight;weightedLogSum+=weight*log;}
+    return {score:1/beta+meanLog-weightedLogSum/weightSum,weightSum};
+  }
+  let low=.0001,high=1;
+  while(shapeTerms(high).score>0&&high<1e6)high*=2;
+  for(let i=0;i<64;i++){
+    const middle=(low+high)/2;
+    if(shapeTerms(middle).score>0)low=middle;else high=middle;
+  }
+  const beta=(low+high)/2,eta=Math.exp(maxLog+Math.log(shapeTerms(beta).weightSum/n)/beta);
+  const weibull={beta,eta,cdf:t=>t<=0?0:-Math.expm1(-Math.pow(t/eta,beta)),pdf:t=>{
+    if(t<0)return 0;
+    if(t===0)return beta<1?Infinity:beta===1?1/eta:0;
+    const power=Math.pow(t/eta,beta);
+    return Math.exp(Math.log(beta/eta)+(beta-1)*Math.log(t/eta)-power);
+  }};
+  weibull.distance=times.reduce((max,t,i)=>Math.max(max,Math.abs(weibull.cdf(t)-i/n),Math.abs(weibull.cdf(t)-(i+1)/n)),0);
+  return weibull;
+}
+function lifetimeHistogram(times,maxAge){
+  const targetCount=Math.max(6,Math.min(35,Math.ceil(Math.sqrt(times.length))));
+  const rawWidth=maxAge/targetCount,scale=10**Math.floor(Math.log10(rawWidth));
+  const width=[1,2,2.5,5,10].map(value=>value*scale).find(value=>value>=rawWidth);
+  const binCount=Math.ceil(maxAge/width);
+  const counts=Array(binCount).fill(0);
+  for(const time of times)counts[Math.min(binCount-1,Math.floor(time/width))]++;
+  return counts.map((count,i)=>({start:i*width,end:(i+1)*width,count,density:count/(times.length*width)}));
+}
+async function runBatch(){
+  stopPlayback();stopBatchPlayback();const token=++batchToken,{beta,eta,rule}=selectedModel(),count=Number($("sampleCount").value);
+  batch=null;plotDrag=null;$("runBatch").disabled=true;$("clearHistories").disabled=false;$("batchResults").hidden=true;$("batchStatus").textContent=`Simulating 0 of ${count.toLocaleString()} systems…`;
+  const runs=[];
+  if(batchDraws.length===0)batchDraws.push(draws);
+  while(batchDraws.length<count)batchDraws.push(newDraws());
+  for(let i=0;i<count;i++){
+    if(token!==batchToken)return;
+    const lifetimes=i===0?[...single.lifetimes]:sampleLifetimes(batchDraws[i],beta,eta);
+    const failureTime=systemLifetime(failureEvents(lifetimes),rule);
+    runs.push({index:i,lifetimes,failureTime});
+    if((i+1)%25===0||i===count-1){
+      $("batchStatus").textContent=`Simulating ${(i+1).toLocaleString()} of ${count.toLocaleString()} systems…`;
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+  }
+  if(token!==batchToken)return;
+  const times=runs.map(run=>run.failureTime).sort((a,b)=>a-b);
+  const histogram=lifetimeHistogram(times,Math.max(1,Math.ceil(times.at(-1)/5)*5));
+  const maxAge=histogram.at(-1).end;
+  batch={runs,times,maxAge,rule,weibull:fitWeibull(times),histogram};batchAge=0;page=0;batchView="age";
+  const peakBin=histogram.reduce((peak,bin)=>bin.count>peak.count?bin:peak);
+  setFailureWindow(peakBin.start,peakBin.end);
+  $("batchAge").max=maxAge;$("batchResults").hidden=false;$("runBatch").disabled=false;
+  $("batchStatus").textContent=`${count.toLocaleString()} complete histories. Play them from age zero or inspect a histogram bin. Run 1 is the network above.`;
+  renderFitSummary();renderBatch();
+}
+function stopBatchPlayback(){
+  if(batchTimer!==null)clearInterval(batchTimer);
+  batchTimer=null;$("playBatch").textContent="▶ Play all histories";
+}
+function playBatch(){
+  if(!batch||batchView!=="age")return;
+  if(batchTimer!==null){stopBatchPlayback();return;}
+  if(batchAge>=batch.maxAge){batchAge=0;page=0;renderBatch();}
+  $("playBatch").textContent="❚❚ Pause histories";
+  let lastTick=performance.now();
+  batchTimer=setInterval(()=>{
+    const now=performance.now();batchAge=Math.min(batch.maxAge,batchAge+(now-lastTick)*batch.maxAge/12000);lastTick=now;
+    if(batchAge>=batch.maxAge)stopBatchPlayback();
+    renderBatch();
+  },100);
+}
+function setFailureWindow(start,end){
+  failureSelection={start,end};
+  failureRuns=batch.runs.filter(run=>{
+    const time=run.failureTime;
+    if(start===end)return Math.round(time*100)===Math.round(start*100);
+    return time>=start&&(time<end||(end>=batch.maxAge&&time===end));
+  }).sort((a,b)=>a.failureTime-b.failureTime||a.index-b.index);
+  $("failureStart").value=start;$("failureEnd").value=end;$("rangeError").hidden=true;
+}
+function changeBatchView(view){
+  if(!batch)return;
+  stopBatchPlayback();batchView=view;page=0;renderBatch();
+}
+function applyFailureWindow(start,end){
+  if(!batch)return;
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<start){
+    $("rangeError").textContent="Choose two non-negative ages, with To greater than or equal to From.";$("rangeError").hidden=false;return;
+  }
+  setFailureWindow(start,end);changeBatchView("failure");
+}
+function failureWindowLabel(){
+  const {start,end}=failureSelection;
+  if(start===end)return `${formatAge(start)} (to 0.01 h)`;
+  return `${formatAge(start)} ≤ Tₛ ${end>=batch.maxAge?"≤":"<"} ${formatAge(end)}`;
+}
+function renderCards(){
+  const inspecting=batchView==="failure",runs=inspecting?failureRuns:batch.runs;
+  const first=page*pageSize,last=Math.min(first+pageSize,runs.length),grid=$("networkGrid");
+  grid.replaceChildren();
+  if(runs.length===0){const empty=document.createElement("div");empty.className="empty-grid";empty.textContent="No sampled systems failed in this selection. Choose another bin or time window.";grid.append(empty);}
+  for(let i=first;i<last;i++){
+    const run=runs[i],displayAge=inspecting?run.failureTime:batchAge,working=run.failureTime>displayAge,card=document.createElement("article");
+    const trigger=inspecting?edges.filter(edge=>run.lifetimes[edge.index]===run.failureTime).map(edge=>edge.id).join(", "):"";
+    card.className=`mini ${working?"up":"down"}`;
+    card.innerHTML=`<div class="row"><strong>Run ${run.index+1}</strong><span class="${working?"working-text":"failed-text"}">${working?"Working":"Failed"}</span></div><canvas role="img" aria-label="Network ${run.index+1} at ${formatAge(displayAge)}"></canvas><div class="small muted">Tₛ = ${formatAge(run.failureTime)}</div>${inspecting?`<div class="trigger">Trigger: ${trigger}</div>`:""}`;
+    grid.append(card);
+  }
+  // Give the grid its final column widths before measuring the canvases.
+  Array.from(grid.querySelectorAll(".mini canvas")).forEach((canvas,index)=>{
+    const run=runs[first+index],displayAge=inspecting?run.failureTime:batchAge;
+    const priorRoutes=inspecting?routesBeforeFailure(run.lifetimes,run.failureTime,batch.rule):[];
+    if(inspecting)canvas.setAttribute("aria-label",`Network ${run.index+1} at ${formatAge(displayAge)}. ${priorRoutes.length} working ${priorRoutes.length===1?"route":"routes"} immediately before failure. A red cross marks each link failing at that age.`);
+    drawNetwork(canvas,run.lifetimes,displayAge,{eligible:eligibleLinks(batch.rule,workingMask(run.lifetimes,displayAge)),triggerTime:inspecting?run.failureTime:null,priorRoutes});
+  });
+  $("previousPage").disabled=page===0;$("nextPage").disabled=last>=runs.length;
+  $("pageInfo").textContent=runs.length?`Showing ${first+1}–${last} of ${runs.length.toLocaleString()} ${inspecting?"matching systems":"systems"}`:"0 matching systems";
+}
+function renderFitSummary(){
+  const {weibull}=batch;
+  if(!weibull){$("fitSummary").textContent="All lifetimes are identical. A continuous density fit requires variation.";$("fitNote").textContent="";return;}
+  $("fitSummary").innerHTML=`<div class="fit-card"><strong style="color:var(--teal)">Weibull fit</strong>β = ${weibull.beta.toFixed(3)}, η = ${formatAge(weibull.eta)}<br>Maximum CDF gap D = ${weibull.distance.toFixed(3)}</div>`;
+  $("fitNote").textContent=`The maximum CDF gap D compares the fitted model with the sampled lifetimes (Day 7).${weibull.beta<1?" The Weibull density rises without bound near zero, so its peak is clipped in the plot.":""}`;
+}
+function drawDensity(){
+  const {c,width,height}=prepareCanvas($("lifetimeDensity"));const left=70,right=width-22,top=19,bottom=height-42;
+  const {weibull}=batch;
+  const xmin=0;
+  const xmax=weibull?Math.max(batch.maxAge,weibull.eta*Math.pow(-Math.log(.005),1/weibull.beta)):batch.maxAge;
+  const plotSpan=xmax-xmin;
+  densityPlot={left,right,top,bottom,xmax};
+  const histogramPeak=Math.max(...batch.histogram.map(bin=>bin.density));
+  const weibullMode=weibull&&weibull.beta>1?weibull.eta*Math.pow((weibull.beta-1)/weibull.beta,1/weibull.beta):0;
+  const weibullPeak=weibull?(weibull.beta>1?weibull.pdf(weibullMode):weibull.beta===1?1/weibull.eta:2*histogramPeak):0;
+  const ymax=1.12*Math.max(histogramPeak,weibullPeak);
+  const x=t=>left+(right-left)*(t-xmin)/plotSpan,y=f=>bottom-(bottom-top)*f/ymax;
+  const line=(x1,y1,x2,y2,stroke,weight=1)=>{c.strokeStyle=stroke;c.lineWidth=weight;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();};
+  c.font="12px Segoe UI, Arial";c.fillStyle=colors.ink;c.textBaseline="middle";c.textAlign="right";
+  for(let i=0;i<=4;i++){const f=ymax*i/4;line(left,y(f),right,y(f),colors.grid);c.fillText(Number(f.toPrecision(2)).toString(),left-7,y(f));}
+  c.textAlign="center";
+  const rawStep=plotSpan/6,scale=10**Math.floor(Math.log10(rawStep));
+  const tickStep=[1,2,2.5,5,10].map(v=>v*scale).find(v=>v>=rawStep);
+  for(let t=Math.ceil(xmin/tickStep)*tickStep;t<=xmax;t+=tickStep){line(x(t),bottom,x(t),bottom+4,colors.ink);c.fillText(Number(t.toPrecision(4)),x(t),bottom+13);}
+  line(left,top,left,bottom,colors.ink);line(left,bottom,right,bottom,colors.ink);
+  c.fillText("System time to failure (h)",(left+right)/2,height-8);c.save();c.translate(13,(top+bottom)/2);c.rotate(-Math.PI/2);c.fillText("Density fₛ(t) per h",0,0);c.restore();
+  const selection=plotDrag&&Math.abs(plotDrag.currentX-plotDrag.startX)>5
+    ?{start:Math.min(plotDrag.startAge,plotDrag.currentAge),end:Math.max(plotDrag.startAge,plotDrag.currentAge)}
+    :batchView==="failure"?failureSelection:null;
+  const visibleSelection=selection&&selection.start<=xmax;
+  if(visibleSelection){
+    c.fillStyle="#f0eafa";c.fillRect(x(selection.start),top,Math.max(2,x(Math.min(selection.end,xmax))-x(selection.start)),bottom-top);
+  }
+  for(const bin of batch.histogram){
+    c.fillStyle="#c5d7ee";c.strokeStyle=colors.working;c.lineWidth=1;
+    c.fillRect(x(bin.start),y(bin.density),x(bin.end)-x(bin.start),bottom-y(bin.density));
+    c.strokeRect(x(bin.start),y(bin.density),x(bin.end)-x(bin.start),bottom-y(bin.density));
+    if(visibleSelection&&bin.end>selection.start&&bin.start<selection.end){
+      const start=Math.max(bin.start,selection.start),end=Math.min(bin.end,selection.end);
+      c.fillStyle="#ae99d3";c.fillRect(x(start),y(bin.density),x(end)-x(start),bottom-y(bin.density));
+    }
+  }
+  c.save();c.beginPath();c.rect(left,top,right-left,bottom-top);c.clip();
+  function plotModel(model,start,color){
+    c.strokeStyle=color;c.lineWidth=2.6;c.beginPath();
+    for(let i=0;i<=600;i++){
+      const t=start+(xmax-start)*i/600;
+      const density=Math.min(3*ymax,model.pdf(t));
+      if(i===0)c.moveTo(x(t),y(density));else c.lineTo(x(t),y(density));
+    }
+    c.stroke();
+  }
+  if(weibull)plotModel(weibull,0,colors.eligible);
+  c.setLineDash([4,4]);
+  if(visibleSelection){
+    line(x(selection.start),bottom,x(selection.start),top,"#7654a6",1.5);
+    if(selection.end>selection.start&&selection.end<=xmax)line(x(selection.end),bottom,x(selection.end),top,"#7654a6",1.5);
+  }else if(!selection)line(x(batchAge),bottom,x(batchAge),top,"#52677a",1.5);
+  c.setLineDash([]);c.restore();
+  c.font="11px Segoe UI, Arial";
+  if(visibleSelection){
+    c.fillStyle="#7654a6";c.textAlign="center";
+    const center=(x(selection.start)+x(Math.min(selection.end,xmax)))/2;
+    c.fillText("Selected failures",Math.max(left+48,Math.min(right-48,center)),top-8);
+  }else if(!selection){
+    c.fillStyle="#52677a";c.textAlign=x(batchAge)>right-85?"right":"left";
+    c.fillText(`t = ${formatAge(batchAge)}`,x(batchAge)+(x(batchAge)>right-85?-4:4),top-8);
+  }
+}
+function plotPosition(event){
+  const rect=$("lifetimeDensity").getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+  const {left,right,xmax}=densityPlot;
+  const age=Math.max(0,Math.min(xmax,(x-left)/(right-left)*xmax));
+  return {x,y,age};
+}
+function beginPlotSelection(event){
+  if(!batch||!densityPlot||event.button!==0)return;
+  const position=plotPosition(event),{left,right,top,bottom}=densityPlot;
+  if(position.x<left||position.x>right||position.y<top||position.y>bottom)return;
+  stopBatchPlayback();plotDrag={pointerId:event.pointerId,startX:position.x,currentX:position.x,startAge:position.age,currentAge:position.age};
+  event.currentTarget.setPointerCapture(event.pointerId);
+}
+function movePlotSelection(event){
+  if(!plotDrag||event.pointerId!==plotDrag.pointerId)return;
+  const position=plotPosition(event);plotDrag.currentX=position.x;plotDrag.currentAge=position.age;drawDensity();
+}
+function endPlotSelection(event){
+  if(!plotDrag||event.pointerId!==plotDrag.pointerId)return;
+  const position=plotPosition(event),start=plotDrag.startAge,dragged=Math.abs(position.x-plotDrag.startX)>5;
+  plotDrag=null;
+  const round=value=>Math.round(value*100)/100;
+  if(dragged){applyFailureWindow(round(Math.min(start,position.age)),round(Math.max(start,position.age)));return;}
+  const bin=batch.histogram.find((item,i)=>position.age>=item.start&&(position.age<item.end||(i===batch.histogram.length-1&&position.age===item.end)));
+  if(bin)applyFailureWindow(bin.start,bin.end);else applyFailureWindow(round(position.age),round(position.age));
+}
+function renderBatch(){
+  if(!batch)return;
+  const inspecting=batchView==="failure";
+  $("commonMode").setAttribute("aria-pressed",String(!inspecting));$("failureMode").setAttribute("aria-pressed",String(inspecting));
+  $("batchAge").disabled=inspecting;$("playBatch").disabled=inspecting;$("missionMetrics").hidden=inspecting;
+  $("sampledTitle").textContent=inspecting?"Sampled systems at their own failure ages":"Sampled systems at the same mission age";
+  $("viewNote").textContent=inspecting?(batch.rule==="two"?"Each card shows one valid pair of routes just before system failure. The red cross identifies the link that broke the pair.":"Each card shows a valid route just before system failure. The red cross identifies the link that broke it."):"All networks are shown at the same operating age.";
+  $("failureSummary").hidden=!inspecting;$("triggerKey").hidden=!inspecting;
+  $("eligibleKey").hidden=inspecting;$("routeOneKey").hidden=!inspecting;$("routeTwoKey").hidden=!inspecting||batch.rule!=="two";
+  if(inspecting)$("failureSummary").textContent=`${failureRuns.length.toLocaleString()} of ${batch.runs.length.toLocaleString()} systems (${pct(failureRuns.length/batch.runs.length)}) failed in ${failureWindowLabel()}.`;
+  const count=batch.runs.length,remaining=batch.times.filter(time=>time>batchAge).length,rel=remaining/count;
+  $("batchAge").value=batchAge;$("batchAgeValue").value=inspecting?"Inactive":formatAge(batchAge);$("survivors").textContent=`${remaining.toLocaleString()} / ${count.toLocaleString()}`;
+  const standardError=Math.sqrt(rel*(1-rel)/count);
+  $("survivorDetail").textContent=`${(count-remaining).toLocaleString()} systems have failed`;$("reliabilityValue").textContent=pct(rel);$("standardError").textContent=(100*standardError).toFixed(2);
+  $("standardErrorProbability").textContent=`${standardError.toFixed(4)} in probability units`;
+  renderCards();drawDensity();
+}
+$("sample").addEventListener("click",()=>{draws=newDraws();batchDraws=[];rebuildSingle();clearBatch("New network sampled. Repeat the experiment to generate a new batch of systems.");});
+for(const id of ["rule","beta","eta"])$(id).addEventListener(id==="rule"?"change":"input",changeModel);
+$("play").addEventListener("click",playHistory);$("previousEvent").addEventListener("click",()=>{stopPlayback();previousFailure();});$("nextEvent").addEventListener("click",()=>{stopPlayback();nextFailure();});$("resetClock").addEventListener("click",()=>{stopPlayback();setAge(0);});
+$("historyAge").addEventListener("input",()=>{stopPlayback();setAge(Number($("historyAge").value));});
+$("runBatch").addEventListener("click",runBatch);$("sampleCount").addEventListener("change",()=>clearBatch("Choose Simulate N network histories to run the selected number of systems."));
+$("clearHistories").addEventListener("click",()=>{batchDraws=[];clearBatch("Batch histories cleared. Simulate again to generate new independent draws for the remaining networks.");});
+$("commonMode").addEventListener("click",()=>changeBatchView("age"));$("failureMode").addEventListener("click",()=>changeBatchView("failure"));
+$("playBatch").addEventListener("click",playBatch);$("resetBatchClock").addEventListener("click",()=>{batchAge=0;changeBatchView("age");});
+$("batchAge").addEventListener("input",()=>{if(batchView!=="age")return;stopBatchPlayback();batchAge=Number($("batchAge").value);renderBatch();});
+$("failureRange").addEventListener("submit",event=>{event.preventDefault();applyFailureWindow($("failureStart").valueAsNumber,$("failureEnd").valueAsNumber);});
+$("lifetimeDensity").addEventListener("pointerdown",beginPlotSelection);$("lifetimeDensity").addEventListener("pointermove",movePlotSelection);$("lifetimeDensity").addEventListener("pointerup",endPlotSelection);
+$("lifetimeDensity").addEventListener("pointercancel",()=>{plotDrag=null;if(batch)drawDensity();});
+$("previousPage").addEventListener("click",()=>{if(page>0){page--;renderCards();}});$("nextPage").addEventListener("click",()=>{const count=batchView==="failure"?failureRuns.length:batch.runs.length;if((page+1)*pageSize<count){page++;renderCards();}});
+window.addEventListener("resize",()=>{renderSingle();if(batch)renderBatch();});
+rebuildSingle();
+</script>
+</body>
+</html>

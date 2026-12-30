@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAME Lab | PDF, CDF and inverse CDF</title>
+<style>
+:root{--blue:#2050a0;--ink:#17314f;--teal:#087f6c;--purple:#7953ad;--muted:#52677a;--line:#c9d9e8;--paper:#f3f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 "Segoe UI",Arial,sans-serif}
+header{background:#173d78;color:white;padding:12px max(20px,calc((100vw - 1440px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header a{color:white;font-size:14px}main{max-width:1440px;margin:auto;padding:22px 18px 36px}
+h1{margin:0 0 4px;font-size:clamp(26px,3vw,36px);line-height:1.14}h2{font-size:18px;margin:0 0 8px;color:var(--blue)}p{margin:5px 0 12px}.muted,.intro{color:var(--muted)}
+.panel{background:white;border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(265px,1fr);gap:16px;margin-top:12px;align-items:start}
+.parameters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:18px;margin-top:12px;padding:12px 16px}#parameterControls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px}
+.control{min-width:0}label{font-weight:650;display:flex;justify-content:space-between;gap:8px;align-items:baseline}output{font-variant-numeric:tabular-nums;color:var(--blue);white-space:nowrap}
+select,input,button{font:inherit}select,input[type=range]{display:block;width:100%;margin:7px 0 4px}input[type=range]{accent-color:var(--blue)}#probability{accent-color:var(--purple)}
+button,select{padding:8px 12px;border:1px solid #aac1dc;border-radius:5px;background:white;color:var(--ink)}button{font-weight:650;cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #e09c36;outline-offset:3px}
+canvas{display:block;width:100%;height:clamp(250px,40vh,390px)}.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin:6px 0}.legend i{display:inline-block;width:20px;height:3px;vertical-align:middle;margin-right:5px;background:var(--color)}.graph-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.axes-controls{display:flex;gap:8px;flex-wrap:wrap}.axes-controls button{font-size:13px;padding:5px 9px}.axes-controls button[aria-pressed="true"]{background:#eaf1fa;border-color:var(--blue);color:var(--blue)}
+.reading-legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin:12px 0 5px;font-size:13px;font-weight:650;color:var(--teal)}.reading-legend span{white-space:nowrap}.reading-legend .inverse-text{color:var(--purple)}.shade-key{display:inline-block;width:16px;height:12px;background:rgba(8,127,108,.26);vertical-align:-1px;margin-right:5px}.arrow-key{font-size:17px;line-height:1;vertical-align:-1px;margin-right:5px}.reading-legend output{color:inherit}
+.read-control{margin:10px 0;padding:8px;border-left:3px solid var(--line);background:#f6f9fc;border-radius:4px}.read-control.active.forward{border-color:var(--teal);background:#eaf5f1}.read-control.active.inverse{border-color:var(--purple);background:#f1edf8}.read-control small{color:var(--muted)}
+.formula{font-weight:650;font-size:16px;line-height:1.4;overflow-wrap:anywhere;margin:5px 0}.cdf,#probabilityLabel{color:var(--teal)}.inverse-text{color:var(--purple)}
+.caption{font-size:13px;margin:8px 0 0;min-height:2.6em}.actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px}a{color:var(--blue);font-weight:650}.discussion{margin-top:16px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.parameters{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){main{padding:15px 10px}canvas{height:300px}.panel{padding:10px}.parameters{grid-template-columns:1fr}.legend{gap:9px}}
+</style>
+</head>
+<body>
+<header><strong>RAME Lab · MIE1721H · Day 7</strong><a href="Week-3-System-Reliability-Draft.pdf#page=11">Open related slides ↗</a></header>
+<main>
+<h1>Read the PDF, CDF and inverse CDF</h1>
+<p class="intro">Choose a distribution and read probability from its shaded density area. Follow the arrows in either direction.</p>
+<section class="panel parameters" aria-label="Distribution and parameters">
+  <div class="control"><label for="family">Distribution</label><select id="family"><option value="uniform">Uniform</option><option value="exponential">Exponential</option><option value="weibull">Weibull</option><option value="normal">Normal</option></select></div>
+  <div id="parameterControls"></div>
+</section>
+<div class="layout">
+<section class="panel">
+  <h2 id="graphTitle">Uniform valve-seal lifetime</h2>
+  <div class="reading-legend" aria-label="Reading values">
+    <span><i class="shade-key" aria-hidden="true"></i>Shaded area = <output id="areaReadout"></output></span>
+    <span><i class="arrow-key" aria-hidden="true">→</i>CDF reading · <output id="cdfReadout"></output></span>
+    <span class="inverse-text"><i class="arrow-key" aria-hidden="true">←</i>Inverse CDF reading · <output id="inverseReadout"></output></span>
+  </div>
+  <canvas id="distributionPlot" role="img" aria-label="Probability density and cumulative probability on one graph with shaded area and reading arrows"></canvas>
+  <div class="graph-tools"><div class="legend"><span><i style="--color:#2050a0"></i>PDF</span><span><i style="--color:#087f6c"></i>CDF and shaded probability</span></div><div class="axes-controls" aria-label="Plot scales"><button id="toggleXRange" type="button" aria-pressed="false">Wider x-axis</button><button id="toggleDensityRange" type="button" aria-pressed="false">Wider density y-axis</button></div></div>
+  <p class="caption muted" id="domainNote"></p>
+</section>
+<section class="panel" aria-label="Read cumulative probability or quantile">
+  <h2>Read the graph</h2>
+  <div class="read-control forward active" id="forwardControl">
+    <label for="value"><span id="valueTitle">Age t</span><output id="valueLabel"></output></label>
+    <input id="value" type="range" step="any">
+    <p class="cdf formula" id="forwardFormula"></p>
+    <small>Move up from the horizontal axis, then right to the cumulative area.</small>
+  </div>
+  <div class="read-control inverse" id="inverseControl">
+    <label for="probability">Cumulative area <output id="probabilityLabel"></output></label>
+    <input id="probability" type="range" step="any">
+    <p class="inverse-text formula" id="inverseFormula"></p>
+    <small>Move left from the probability axis, then down to the horizontal axis.</small>
+  </div>
+  <div class="actions"><button id="reset" type="button">Reset distribution</button><a href="Day-7-Fitting-Lab.html">Continue to inverse sampling →</a></div>
+</section>
+</div>
+<section class="panel discussion">
+  <h2>Predict and check</h2>
+  <p>Predict where the 75th percentile lies. Move the cumulative area slider to check. Change a distribution parameter and explain why the same area may correspond to a different value.</p>
+</section>
+<p class="muted caption">Created by Mohamed Abubakr Hassan for MIE1721H. The normal example describes sensor measurement error. The other examples describe time to first failure.</p>
+</main>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const color={density:"#2050a0",cdf:"#087f6c",inverse:"#7953ad",shade:"rgba(8,127,108,.26)",axis:"#536c85"};
+const clamp=(value,low,high)=>Math.min(high,Math.max(low,value));
+const number=value=>Number(value.toPrecision(4)).toString();
+const percent=p=>`${Number((100*p).toFixed(p<.01||p>.99?3:1))}%`;
+const definitions={
+  uniform:{title:"Uniform valve-seal lifetime",parameters:[["a","Lower bound a",0,100,5,0," h"],["b","Upper bound b",5,250,5,80," h"]]},
+  exponential:{title:"Exponential controller lifetime",parameters:[["lambda","Rate λ",.005,.1,.005,.025," /h"]]},
+  weibull:{title:"Weibull bearing lifetime",parameters:[["beta","Shape β",.5,4,.05,2,""],["eta","Scale η",20,200,5,40," h"]]},
+  normal:{title:"Normal sensor measurement error",parameters:[["mu","Mean μ",-5,5,.25,0," °C"],["sigma","Standard deviation σ",.25,3,.25,1," °C"]]}
+};
+// Each view uses fixed axes. A wider view is available by explicit request.
+const plotRanges={
+  uniform:[{min:0,max:120,densityMax:.025},{min:0,max:250,densityMax:.20}],
+  exponential:[{min:0,max:400,densityMax:.05},{min:0,max:1200,densityMax:.10}],
+  weibull:[{min:0,max:400,densityMax:.05},{min:0,max:2000,densityMax:.10}],
+  normal:[{min:-10,max:10,densityMax:.8},{min:-15,max:15,densityMax:1.6}]
+};
+
+// Same normal-CDF approximation as the course quality lab (absolute error below 8e-8).
+function normalCDF(z){
+  if(z===0)return .5;
+  const x=Math.abs(z),t=1/(1+.2316419*x);
+  const polynomial=t*(.319381530+t*(-.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));
+  const tail=Math.exp(-x*x/2)*polynomial/Math.sqrt(2*Math.PI);
+  return z<0?tail:1-tail;
+}
+function normalQuantile(p){
+  if(p===.5)return 0;
+  let left=-8,right=8;
+  for(let i=0;i<55;i++){
+    const middle=(left+right)/2;
+    if(normalCDF(middle)<p)left=middle;else right=middle;
+  }
+  return (left+right)/2;
+}
+function modelFor(family,params){
+  if(family==="uniform"){
+    const {a,b}=params,span=b-a;
+    return {min:a,max:b,pdf:x=>x>=a&&x<=b?1/span:0,cdf:x=>clamp((x-a)/span,0,1),inverse:p=>a+p*span,peak:1/span};
+  }
+  if(family==="exponential"){
+    const {lambda}=params;
+    const inverse=p=>-Math.log1p(-p)/lambda;
+    return {min:0,max:Infinity,pdf:x=>lambda*Math.exp(-lambda*x),cdf:x=>-Math.expm1(-lambda*x),inverse,peak:lambda};
+  }
+  if(family==="weibull"){
+    const {beta,eta}=params;
+    const inverse=p=>eta*Math.pow(-Math.log1p(-p),1/beta);
+    const pdf=x=>x===0&&beta===1?1/eta:beta/eta*Math.pow(x/eta,beta-1)*Math.exp(-Math.pow(x/eta,beta));
+    const mode=beta>1?eta*Math.pow((beta-1)/beta,1/beta):0;
+    return {min:0,max:Infinity,pdf,cdf:x=>-Math.expm1(-Math.pow(x/eta,beta)),inverse,singular:beta<1,peak:pdf(mode)};
+  }
+  const {mu,sigma}=params;
+  return {min:-Infinity,max:Infinity,pdf:x=>Math.exp(-.5*Math.pow((x-mu)/sigma,2))/(sigma*Math.sqrt(2*Math.PI)),
+    cdf:x=>normalCDF((x-mu)/sigma),inverse:p=>mu+sigma*normalQuantile(p),peak:1/(sigma*Math.sqrt(2*Math.PI))};
+}
+
+let direction="forward",selectedValue=20,probability=.25,model,readingMin,readingMax,wideX=false,wideDensity=false;
+function currentRange(){
+  const ranges=plotRanges[byId("family").value];
+  const horizontal=ranges[wideX?1:0];
+  return {min:horizontal.min,max:horizontal.max,densityMax:ranges[wideDensity?1:0].densityMax};
+}
+function currentParams(){
+  return Object.fromEntries(definitions[byId("family").value].parameters.map(([id])=>[id,Number(byId(id).value)]));
+}
+function configureParameters(){
+  const definition=definitions[byId("family").value];
+  const fields=definition.parameters.map(([id,label,min,max,step,value,unit])=>{
+    const field=document.createElement("div");field.className="control";
+    field.innerHTML=`<label for="${id}">${label}<output id="${id}Label">${value}${unit}</output></label><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}">`;
+    return field;
+  });
+  byId("parameterControls").replaceChildren(...fields);
+  for(const [id] of definition.parameters)byId(id).addEventListener("input",()=>updateModel(false));
+  byId("graphTitle").textContent=definition.title;
+  direction="forward";probability=.25;wideX=false;wideDensity=false;updateModel(true);
+}
+function updateModel(reset){
+  const family=byId("family").value;
+  if(family==="uniform"){
+    const lower=Number(byId("a").value),upper=byId("b");
+    upper.min=lower+5;
+    if(Number(upper.value)<=lower)upper.value=lower+5;
+  }
+  const params=currentParams();
+  for(const [id,,,,,,unit] of definitions[family].parameters)byId(id+"Label").value=number(params[id])+unit;
+  model=modelFor(family,params);
+  const range=currentRange();
+  // Keep inverse readings finite and within the portion of the graph on screen.
+  readingMin=Math.max(range.min,model.min,family==="normal"?model.inverse(.0001):range.min);
+  readingMax=Math.min(range.max,model.max,family==="uniform"?range.max:model.inverse(.9999));
+  const pMin=model.cdf(readingMin),pMax=model.cdf(readingMax);
+  byId("value").min=readingMin;byId("value").max=readingMax;
+  byId("probability").min=pMin;byId("probability").max=pMax;
+  if(reset||direction==="inverse"){
+    probability=clamp(probability,pMin,pMax);
+    selectedValue=clamp(model.inverse(probability),readingMin,readingMax);
+  }else{
+    selectedValue=clamp(selectedValue,readingMin,readingMax);
+    probability=model.cdf(selectedValue);
+  }
+  render();
+}
+function drawGraph(){
+  const canvas=byId("distributionPlot"),width=canvas.clientWidth,height=canvas.clientHeight,dpr=window.devicePixelRatio||1;
+  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+  const c=canvas.getContext("2d");c.scale(dpr,dpr);
+  const compact=width<420;
+  const left=compact?65:73,right=width-(compact?56:79),top=14,bottom=height-44;
+  const family=byId("family").value,range=currentRange();
+  const x=t=>left+(right-left)*(t-range.min)/(range.max-range.min);
+  const maxDensity=range.densityMax;
+  const yd=f=>bottom-(bottom-top)*f/maxDensity;
+  const yp=p=>bottom-(bottom-top)*p/1.04;
+  const line=(x1,y1,x2,y2,stroke,weight=1,dash=[])=>{
+    c.strokeStyle=stroke;c.lineWidth=weight;c.setLineDash(dash);c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();c.setLineDash([]);
+  };
+  function label(txt,x,y,fill,align="center",bold=false){c.font=`${bold?"600 ":""}12px Segoe UI, Arial`;c.textBaseline="middle";c.textAlign=align;c.fillStyle=fill;c.fillText(txt,x,y);}
+  function arrowSeries(x1,y1,x2,y2,stroke){
+    const length=Math.hypot(x2-x1,y2-y1);
+    if(length<4)return;
+    const ux=(x2-x1)/length,uy=(y2-y1)/length;
+    const count=Math.max(1,Math.ceil(length/28)),step=length/count;
+    for(let i=0;i<count;i++){
+      const start=(i+.1)*step,end=(i+.9)*step;
+      const tipX=x1+end*ux,tipY=y1+end*uy;
+      const size=Math.min(7,(end-start)*.8),halfWidth=size*.48;
+      line(x1+start*ux,y1+start*uy,tipX,tipY,stroke,1.8);
+      c.fillStyle=stroke;c.beginPath();c.moveTo(tipX,tipY);
+      c.lineTo(tipX-size*ux+halfWidth*uy,tipY-size*uy-halfWidth*ux);
+      c.lineTo(tipX-size*ux-halfWidth*uy,tipY-size*uy+halfWidth*ux);
+      c.closePath();c.fill();
+    }
+  }
+  function trace(fn,end,vertical){
+    const points=560;
+    for(let i=0;i<=points;i++){
+      const t=range.min+(end-range.min)*i/points;
+      const y=vertical(fn(t));
+      const plottedY=Number.isFinite(y)?Math.max(top-12,y):top-12;
+      c.lineTo(x(t),plottedY);
+    }
+  }
+  const normal=family==="normal",symbol=normal?"x":"t",unit=normal?"°C":"h";
+  c.save();c.beginPath();c.rect(left,top,right-left,bottom-top);c.clip();
+  for(const p of [0,.25,.5,.75,1])line(left,yp(p),right,yp(p),"#dce5ec");
+  c.fillStyle=color.shade;
+  if(family==="uniform"){
+    // Draw the exact rectangular support, including its vertical edges.
+    const height=yd(model.pdf(model.min));
+    c.fillRect(x(model.min),height,x(selectedValue)-x(model.min),bottom-height);
+    c.beginPath();c.moveTo(left,bottom);c.lineTo(x(model.min),bottom);c.lineTo(x(model.min),height);c.lineTo(x(model.max),height);c.lineTo(x(model.max),bottom);c.lineTo(right,bottom);
+  }else{
+    c.beginPath();c.moveTo(left,bottom);trace(model.pdf,selectedValue,yd);c.lineTo(x(selectedValue),bottom);c.closePath();c.fill();
+    c.beginPath();c.moveTo(left,Math.max(top-12,yd(model.pdf(range.min))));trace(model.pdf,range.max,yd);
+  }
+  c.strokeStyle=color.density;c.lineWidth=2.6;c.stroke();
+  c.beginPath();c.moveTo(left,yp(model.cdf(range.min)));trace(model.cdf,range.max,yp);c.strokeStyle=color.cdf;c.lineWidth=2.6;c.stroke();c.restore();
+  for(const p of [0,.25,.5,.75,1])label(p.toFixed(2),right+6,yp(p),color.cdf,"left");
+  for(let i=0;i<=4;i++){
+    const t=range.min+(range.max-range.min)*i/4;
+    line(x(t),bottom,x(t),bottom+4,color.axis);label(number(t),x(t),bottom+14,color.axis);
+    const f=maxDensity*i/4;line(left-4,yd(f),left,yd(f),color.density);label(Number(f.toPrecision(3)).toString(),left-7,yd(f),color.density,"right");
+  }
+  line(left,top,left,bottom,color.density);line(right,top,right,bottom,color.cdf);line(left,bottom,right,bottom,color.axis);
+  const crossingX=x(selectedValue),crossingY=yp(probability);
+  // The center guides mark the exact coordinate; the offset paths show the two ways of reading it.
+  line(crossingX,bottom,crossingX,crossingY,"#bccbd5");
+  line(crossingX,crossingY,right,crossingY,"#bccbd5");
+  const offset=6;
+  const forwardX=clamp(crossingX-offset,left+1,right-1),forwardY=clamp(crossingY-offset,top+1,bottom-1);
+  const inverseX=clamp(crossingX+offset,left+1,right-1),inverseY=clamp(crossingY+offset,top+1,bottom-1);
+  arrowSeries(forwardX,bottom,forwardX,forwardY,color.cdf);
+  arrowSeries(forwardX,forwardY,right,forwardY,color.cdf);
+  arrowSeries(right,inverseY,inverseX,inverseY,color.inverse);
+  arrowSeries(inverseX,inverseY,inverseX,bottom,color.inverse);
+  for(const [px,py] of [[crossingX,bottom],[crossingX,crossingY],[right,crossingY]]){
+    c.fillStyle=color.cdf;c.beginPath();c.arc(px,py,3.5,0,2*Math.PI);c.fill();
+  }
+  label(normal?`Measurement error ${symbol} (°C)`:`Lifetime ${symbol} (h)`,(left+right)/2,height-9,color.axis);
+  c.save();c.translate(13,(top+bottom)/2);c.rotate(-Math.PI/2);label(`Density f(${symbol}) per ${unit}`,0,0,color.density);c.restore();
+  c.save();c.translate(width-12,(top+bottom)/2);c.rotate(Math.PI/2);label(`Cumulative area F(${symbol})`,0,0,color.cdf);c.restore();
+}
+function render(){
+  const normal=byId("family").value==="normal",symbol=normal?"x":"t",unit=normal?" °C":" h";
+  const result=number(selectedValue)+unit,area=percent(probability);
+  byId("value").value=selectedValue;byId("probability").value=probability;
+  byId("valueTitle").textContent=normal?"Measurement error x":"Age t";
+  byId("valueLabel").value=result;byId("probabilityLabel").value=area;
+  byId("forwardFormula").textContent=`F(${result}) = ${area}`;
+  byId("inverseFormula").textContent=`F⁻¹(${number(probability)}) = ${result}`;
+  byId("areaReadout").value=area;
+  byId("cdfReadout").value=byId("forwardFormula").textContent;
+  byId("inverseReadout").value=byId("inverseFormula").textContent;
+  byId("forwardControl").classList.toggle("active",direction==="forward");
+  byId("inverseControl").classList.toggle("active",direction==="inverse");
+  const range=currentRange();
+  byId("toggleXRange").textContent=wideX?"Standard x-axis":"Wider x-axis";
+  byId("toggleXRange").setAttribute("aria-pressed",String(wideX));
+  byId("toggleDensityRange").textContent=wideDensity?"Standard density y-axis":"Wider density y-axis";
+  byId("toggleDensityRange").setAttribute("aria-pressed",String(wideDensity));
+  let note="The axes stay fixed as you change parameters. The shaded area under the PDF equals the cumulative probability at the selected value.";
+  if(normal&&model.cdf(range.min)>.00001)note+=" The area readout includes probability below the displayed range.";
+  if(model.cdf(range.max)<.999){
+    note+=` The displayed range reaches ${percent(model.cdf(range.max))} cumulative probability.`;
+    if(!wideX)note+=" Select Wider x-axis to explore farther into the tail.";
+  }
+  if(model.singular)note+=" For β < 1, the density diverges at zero; the upper part near zero is clipped.";
+  else if(model.peak>range.densityMax)note+=" The density exceeds the vertical scale. Select Wider density y-axis to see the full peak.";
+  byId("domainNote").textContent=note;
+  byId("distributionPlot").setAttribute("aria-label",`${byId("graphTitle").textContent}. CDF and inverse CDF readings at ${symbol} = ${result}, shaded probability ${area}.`);
+  drawGraph();
+}
+byId("family").addEventListener("change",configureParameters);
+byId("reset").addEventListener("click",configureParameters);
+byId("toggleXRange").addEventListener("click",()=>{wideX=!wideX;updateModel(false);});
+byId("toggleDensityRange").addEventListener("click",()=>{wideDensity=!wideDensity;render();});
+byId("value").addEventListener("input",()=>{direction="forward";selectedValue=Number(byId("value").value);probability=model.cdf(selectedValue);render();});
+byId("probability").addEventListener("input",()=>{direction="inverse";probability=Number(byId("probability").value);selectedValue=clamp(model.inverse(probability),readingMin,readingMax);render();});
+window.addEventListener("resize",drawGraph);
+configureParameters();
+</script>
+</body>
+</html>

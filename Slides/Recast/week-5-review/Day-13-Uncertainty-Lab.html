@@ -1,0 +1,1605 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIE1721H · Reliability lab</title>
+<style>
+:root{color-scheme:light;--blue:#2050a0;--navy:#173a6d;--ink:#304050;--muted:#596b7c;--line:#b5c7d9;--teal:#15705a;--orange:#de8c32;--red:#be4748;--light:#e5edf6}*{box-sizing:border-box}body{margin:0;background:#f0f4f8;color:var(--ink);font:16px/1.45 Arial,sans-serif}header{padding:15px max(20px,3vw);color:white;background:var(--navy);font-weight:bold}main{max-width:1440px;padding:24px max(18px,3vw) 50px;margin:auto}h1{color:var(--navy);font-size:clamp(26px,4vw,42px);line-height:1.1;margin:0 0 8px}h2{font-size:21px;color:var(--blue);margin:0 0 12px}h3{font-size:16px;color:var(--blue);margin:0 0 8px}p{margin:6px 0 12px}.back{color:var(--blue);font-weight:bold;text-decoration:none;display:inline-block;margin:0 0 18px}.context{max-width:920px;font-size:17px}.card{background:white;border:1px solid #c8d9e9;border-radius:9px;padding:18px;min-width:0}.layout{display:grid;grid-template-columns:minmax(235px,1fr) minmax(0,3fr);gap:14px;align-items:start;margin:15px 0}.controls{display:grid;gap:14px}.ctl{display:grid;gap:5px;font-size:14px;font-weight:bold}.ctl output{color:var(--blue);font-size:15px;float:right}.ctl input[type=range]{width:100%;accent-color:var(--blue)}input,select,button{font:inherit}select,input[type=number]{width:100%;border:1px solid var(--line);border-radius:5px;padding:8px;background:white;color:var(--ink)}button{border:1px solid var(--blue);border-radius:5px;background:var(--blue);color:white;font-weight:bold;padding:9px 12px;cursor:pointer}button.secondary{background:white;color:var(--blue)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e09134;outline-offset:3px}.btnrow{display:flex;flex-wrap:wrap;gap:8px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin:10px 0}.metric{border:1px solid var(--line);border-radius:6px;padding:10px;background:#f9fbfd}.metric span{font-size:12px;color:var(--muted)}.metric strong{display:block;color:var(--blue);font-size:24px;line-height:1.3}.teal{color:var(--teal)}.red{color:var(--red)}.orange{color:var(--orange)}.plotrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}.plot{min-width:0}svg{width:100%;height:auto;display:block;font-family:Arial,sans-serif}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;border-bottom:1px solid #dce6ee;padding:6px 8px}th{background:#edf3f8;color:var(--navy)}th:first-child,td:first-child{text-align:left}.tablewrap{overflow:auto;max-height:320px}.good{background:#e3f2ee;color:var(--teal)}.bad{background:#fbecec;color:#923436}.note{background:var(--light);border-left:4px solid var(--blue);padding:10px 13px;margin:12px 0 0}.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin:4px 0 13px}.legend i{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:4px}.desc{color:var(--muted);font-size:13px}.question{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}@media(max-width:760px){.layout{grid-template-columns:1fr}.plotrow{grid-template-columns:1fr}.card{padding:13px}.plotrow .plot{min-width:0}}
+.sample-history{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:16px}.sample-history>div{min-width:0;align-self:start}@media(max-width:1150px){.sample-history{grid-template-columns:1fr}.sample-history svg[role=img]{max-width:760px;margin-inline:auto}}
+body[data-day="12"]{background:#f3f7fb;color:#17314f;font:15px/1.45 "Segoe UI",Arial,sans-serif}
+body[data-day="12"] main{padding:22px 18px 36px}
+body[data-day="12"] h1{font-size:clamp(26px,3vw,36px)}
+body[data-day="12"] h2{font-size:19px;margin:0 0 8px}
+body[data-day="12"] h3{margin:8px 0}
+body[data-day="12"] .layout{display:block;margin:12px 0}
+body[data-day="12"] .controls{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:12px 20px}
+body[data-day="12"] .card{padding:16px;margin-bottom:12px;border-radius:8px}
+body[data-day="12"] #results{padding:0;background:transparent;border:0;margin-top:12px}
+body[data-day="12"] .sample-history{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);margin:12px 0 0}
+body[data-day="12"] .sample-history svg[role=img]{max-width:680px;margin-inline:auto}
+.lab-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lab-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.stage-label{color:var(--blue);font-size:15px}
+body[data-day="12"] #singleStatus{margin:8px 0 12px}
+body[data-day="12"] button:disabled{opacity:.45;cursor:default}
+body[data-day="12"] button[aria-pressed="true"]{background:#e7eef9;color:var(--blue);border-color:var(--blue)}
+.fleet-controls{display:grid;grid-template-columns:minmax(140px,210px) auto 1fr;align-items:end;gap:14px;margin:12px 0}
+.fleet-controls label{font-weight:650}.fleet-controls p{margin:0}.fleet-controls select{margin-top:5px}
+.view-modes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.fleet-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.fleet-view{border:1px solid var(--line);border-radius:6px;padding:12px;min-width:0}
+.fleet-view>h3:first-child{margin-top:0}.fleet-view .metric{padding:8px}.fleet-view .metric strong{font-size:clamp(16px,1.8vw,23px)}.fleet-view .metrics{gap:7px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.fleet-view .lab-actions{margin:8px 0}.filter-label{display:flex;align-items:center;gap:5px;font-size:13px}.filter-label select{width:auto;padding:5px}
+.fleet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:8px;margin:12px 0}
+button.fleet-mini{display:block;text-align:left;background:#f8fbfd;color:#17314f;font-weight:400;border:1px solid var(--line);border-radius:6px;padding:7px;min-width:0}
+button.fleet-mini:hover{background:#edf3fa;border-color:var(--blue)}button.fleet-mini.up{border-color:#a3d2c4}button.fleet-mini.down{border-color:#e2b1ac}
+.mini-title{display:flex;justify-content:space-between;align-items:center;gap:3px;font-size:12px}.fleet-mini.up .mini-title>span{color:var(--teal);font-weight:650}.fleet-mini.down .mini-title>span{color:var(--red);font-weight:650}
+.fleet-mini svg{width:100%;height:auto;max-height:102px}.mini-state,.mini-time,.mini-cause{display:block;font-size:11px}.mini-state{font-weight:650}.mini-time{color:var(--muted);font-variant-numeric:tabular-nums}.mini-cause{color:var(--red);line-height:1.25;margin-top:3px}
+.pager{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:13px}
+.failure-range{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:8px;margin:10px 0}.failure-range label{font-size:13px;font-weight:650}.failure-range input{margin-top:4px;padding:6px}
+.selection-summary{background:#f0eafa;border-left:3px solid #7654a6;color:#492e73;padding:9px 11px;margin:10px 0}
+.interactive-histogram{cursor:crosshair;touch-action:none}.empty-grid{grid-column:1/-1;background:#f3f7fb;padding:16px;text-align:center;color:var(--muted)}
+#fleetResults[hidden],#missionMetrics[hidden],#failureSummary[hidden]{display:none}
+@media(max-width:1000px){body[data-day="12"] .sample-history,.fleet-layout{grid-template-columns:1fr}.fleet-controls{grid-template-columns:minmax(140px,210px) 1fr}.fleet-controls p{grid-column:1/-1}body[data-day="12"] .controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){body[data-day="12"] main{padding:15px 10px}body[data-day="12"] .controls,.fleet-controls{grid-template-columns:1fr}.fleet-view{padding:9px}.fleet-view .metrics{grid-template-columns:1fr}.failure-range{grid-template-columns:1fr 1fr}.failure-range button{grid-column:1/-1}.fleet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+body[data-day="14"]:is([data-teaching-day="13"],[data-activity="field-fit"]) .layout{grid-template-columns:minmax(335px,1fr) minmax(0,2.2fr)}
+body[data-day="14"]:is([data-teaching-day="13"],[data-activity="field-fit"]) .controls{gap:11px}
+body[data-day="14"]:is([data-teaching-day="13"],[data-activity="field-fit"]) .controls .desc{margin:0;font-size:12px}
+body[data-day="14"]:is([data-teaching-day="13"],[data-activity="field-fit"]) .plotrow{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:20px}
+.record-editor{overflow:auto;max-height:540px}
+.record-table th,.record-table td{padding:5px 3px;text-align:center}
+.record-table td input[type=number],.record-table td select{min-width:64px;width:100%;padding:5px 3px;font-size:13px}
+.record-table td input[type=checkbox]{accent-color:var(--blue);width:17px;height:17px}
+.record-table .record-focus{padding:4px 9px;min-width:35px;font-size:13px}
+.record-table .record-focus[aria-pressed="true"]{background:var(--blue);color:white}
+@media(max-width:1100px){body[data-day="14"]:is([data-teaching-day="13"],[data-activity="field-fit"]) .plotrow{grid-template-columns:1fr}}
+@media(max-width:770px){body[data-day="14"]:is([data-teaching-day="13"],[data-activity="field-fit"]) .layout{grid-template-columns:1fr}.record-editor{max-height:none}}
+.tail-controls{display:grid;grid-template-columns:minmax(165px,220px) minmax(0,1fr);align-items:end;gap:14px 24px;max-width:820px}
+.tail-plots{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:16px}
+.tail-results{margin-top:12px}
+.grouped-fit{max-width:620px;margin-top:16px}
+[data-activity="goodness-of-fit"] .layout{grid-template-columns:minmax(350px,1fr) minmax(0,2.4fr)}
+#failure-ages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#failure-ages input{min-width:0;padding:5px 4px;font-size:13px}
+[data-activity="km-records"] .layout{grid-template-columns:minmax(335px,1fr) minmax(0,2.2fr)}
+.km-comparison{margin-top:20px}
+@media(max-width:850px){.tail-plots{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:850px){:is([data-activity="km-records"],[data-activity="goodness-of-fit"]) .layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:540px){.tail-controls{grid-template-columns:minmax(0,1fr)}}
+#width-interval{container-type:inline-size}
+#width-rounding{min-block-size:2lh}
+@container (min-width:34rem){#width-rounding{min-block-size:1lh}}
+@container (max-width:16rem){#width-rounding{min-block-size:3lh}}
+.interval-surface{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.surface-header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.surface-header h3{margin:0}
+.surface-header button{font-size:13px;padding:5px 9px}
+.surface-mode{display:flex;flex-wrap:wrap;gap:5px}
+.surface-mode button[aria-pressed="false"]{background:white;color:var(--blue)}
+.width-map{max-width:650px;margin:0 auto}
+.width-map[hidden]{display:none}
+.surface-axes{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:13px;margin-bottom:0}
+.surface-view{max-width:550px;margin:0 auto;touch-action:none;cursor:grab}
+.surface-view:active{cursor:grabbing}
+.surface-view:focus-visible{outline:3px solid #e09134;outline-offset:3px;border-radius:4px}
+.surface-view text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.width-color-key{width:min(82%,490px);margin:4px auto 14px;text-align:center;font-size:13px;color:var(--ink)}
+.width-color-bar{height:12px;margin-top:4px;border:1px solid var(--line);border-radius:2px}
+.width-color-ticks,.width-color-ends{display:flex;justify-content:space-between}
+.width-color-ends{color:var(--muted);font-size:12px}
+.surface-reading{display:flex;align-items:baseline;gap:7px;margin:4px 0 0;font-size:14px;font-weight:bold}
+.surface-reading::before{content:"";width:9px;height:9px;flex:none;border-radius:50%;background:#172d48}
+#width-strip{border-top:1px solid var(--line);margin-top:14px}
+@media(min-width:761px){[data-activity="interval-widths"] #lab-inputs>section:first-child{position:sticky;top:12px}}
+</style></head>
+<body data-day="15" data-teaching-day="13" data-activity="binomial-tails"><header>RAME Lab · MIE1721H · <span id="day-label"></span></header><main>
+<a class="back" href="Week-5-Field-Data-Draft.pdf#page=19">← Related lecture slide</a>
+<h1 id="title"></h1><p class="context" id="intro"></p>
+<section class="card" id="tail-explorer" aria-labelledby="tail-heading" hidden></section>
+<div class="layout" id="lab-inputs"><section class="card"><h2>Change the inputs</h2><div class="controls" id="controls"></div><p class="note" id="predict"></p></section><section class="card" id="results" aria-live="polite"></section></div>
+<section class="card question"><h2>Discuss</h2><p id="discuss"></p></section>
+</main><script>
+(() => {
+  'use strict';
+  const day = Number(document.body.dataset.day), $ = id => document.getElementById(id);
+  const activity = document.body.dataset.activity;
+  const kmRecordsLab = day === 13 && activity === 'km-records';
+  const targetLab = day === 15 && activity === 'target';
+  const intervalWidthsLab = day === 15 && activity === 'interval-widths';
+  const goodnessOfFitLab = day === 14 && activity === 'goodness-of-fit';
+  const blue = '#2050a0', teal = '#15705a', orange = '#de8c32', red = '#be4748', muted = '#596b7c';
+  const pct = x => `${(100*x).toFixed(1)}%`, fmt = (x,d=2) => Number(x).toLocaleString('en-US',{maximumFractionDigits:d});
+  const metrics = items => `<div class="metrics">${items.map(([k,v])=>`<div class="metric"><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>`;
+  const table = (headers, rows) => `<div class="tablewrap"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const linePattern = s => s.dash==='dotted'?'stroke-dasharray="1 5" stroke-linecap="round"':s.dash?'stroke-dasharray="6 4"':'';
+  const legend = series => `<div class="legend">${series.map(s=>`<span><svg viewBox="0 0 24 6" aria-hidden="true" style="display:inline-block;width:24px;height:6px;vertical-align:middle;margin-right:4px"><path d="M1.5 3H22.5" fill="none" stroke="${s.color}" stroke-width="2.5" ${linePattern(s)}/></svg>${s.label}</span>`).join('')}</div>`;
+  function rng(seed) { return () => { seed = (Math.imul(1664525,seed)+1013904223)>>>0; return (seed+.5)/4294967296; }; }
+  function setup(title,intro,predict,discuss) { const teachingDay=Number(document.body.dataset.teachingDay || day); document.title=`RAME Lab | Day ${teachingDay} · ${title}`; $('day-label').textContent=`Day ${teachingDay}`; $('title').textContent=title; $('intro').textContent=intro; $('predict').textContent=predict; $('discuss').textContent=discuss; }
+  function range(id,label,min,max,value,step=1,unit='',onChange=render) {
+    $('controls').insertAdjacentHTML('beforeend',`<label class="ctl" for="${id}"><span><span id="${id}-label">${label}</span><output id="${id}-out">${value}${unit}</output></span><input id="${id}" type="range" min="${min}" max="${max}" value="${value}" step="${step}"></label>`);
+    $(id).addEventListener('input',()=>{ $(`${id}-out`).textContent=`${$(id).value}${unit}`; onChange(); });
+  }
+  function select(id,label,options,onChange=render) { $('controls').insertAdjacentHTML('beforeend',`<label class="ctl" for="${id}">${label}<select id="${id}">${options.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></label>`); $(id).addEventListener('change',onChange); }
+  function button(id,label,fn) { $('controls').insertAdjacentHTML('beforeend',`<button id="${id}">${label}</button>`); $(id).addEventListener('click',fn); }
+  const val = id => Number($(id).value), choice = id => $(id).value;
+  function chart(series,{xmax=1,ymax=1,xlabel='Age t (h)',ylabel='Reliability R(t)',xMin=0,xTicks=null,vertical=null,areas=[],arrows=[],yFormat=y=>fmt(y,3)}={}){
+    const w=620,h=300,l=65,r=20,t=15,b=52, X=x=>l+(x-xMin)/(xmax-xMin)*(w-l-r),Y=y=>h-b-y/ymax*(h-t-b);
+    let out=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${ylabel} versus ${xlabel}">`;
+    for(let i=0;i<=4;i++){const y=i*ymax/4;out+=`<path d="M${l} ${Y(y)}H${w-r}" stroke="#dbe5ee"/><text x="${l-7}" y="${Y(y)+4}" text-anchor="end" fill="${muted}" font-size="12">${yFormat(y)}</text>`;}
+    const ticks=xTicks??Array.from({length:6},(_,i)=>xMin+(xmax-xMin)*i/5);
+    for(const x of ticks)out+=`<text x="${X(x)}" y="${h-b+19}" text-anchor="middle" fill="${muted}" font-size="12">${fmt(x,1)}</text>`;
+    out+=`<path d="M${l} ${t}V${h-b}H${w-r}" fill="none" stroke="${muted}"/><text x="${(l+w-r)/2}" y="${h-10}" text-anchor="middle" fill="${muted}" font-size="13">${xlabel}</text><text transform="translate(18 ${(h-b+t)/2}) rotate(-90)" text-anchor="middle" fill="${muted}" font-size="13">${ylabel}</text>`;
+    if(vertical!==null&&vertical>=xMin&&vertical<=xmax)out+=`<path d="M${X(vertical)} ${t}V${h-b}" stroke="${muted}" stroke-dasharray="5 4"/>`;
+    for(const area of areas){
+      if(!area.points.length)continue;
+      const first=area.points[0],last=area.points.at(-1);
+      const trace=area.points.map(([x,y])=>`${X(x)},${Y(y)}`).join('L');
+      const path=area.closed?`M${trace}Z`:`M${X(first[0])},${Y(0)}L${trace}L${X(last[0])},${Y(0)}Z`;
+      out+=`<path d="${path}" fill="${area.color}" fill-opacity="${area.opacity??.18}"/>`;
+    }
+    for(const s of series){let d=''; for(let i=0;i<s.points.length;i++){const [x,y]=s.points[i]; if(!Number.isFinite(y))continue; if(i===0)d+=`M${X(x)},${Y(y)}`;else if(s.step)d+=`H${X(x)}V${Y(y)}`;else d+=`L${X(x)},${Y(y)}`;} if(s.bars){for(const [a,c,y] of s.bars)out+=`<rect x="${X(a)+1}" y="${Y(y)}" width="${Math.max(0,X(c)-X(a)-2)}" height="${Y(0)-Y(y)}" fill="${s.color}" fill-opacity=".48"/>`;}else if(d)out+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.5" ${linePattern(s)}/>`;for(const [x,y] of s.marks||[])out+=`<path d="M${X(x)-4},${Y(y)}h8M${X(x)},${Y(y)-4}v8" stroke="${s.color}" stroke-width="2.5"/>`;}
+    for(const a of arrows){
+      const x=X(a.x),y=Y(a.y),offset=a.direction==='down'?-20:20;
+      const from=Math.max(t+5,Math.min(h-b-5,y+offset)),to=Math.max(t+5,Math.min(h-b-5,y));
+      const head=to<from?6:-6;
+      if(Math.abs(to-from)>5)out+=`<path d="M${x} ${from}V${to}m-4 ${head}l4 ${-head}l4 ${head}" fill="none" stroke="${a.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    return out+'</svg>'+legend(series.filter(({label})=>label));
+  }
+  const curve = (fn,max,n=120) => Array.from({length:n+1},(_,i)=>[i*max/n,fn(i*max/n)]);
+  function diagrams(){return `<svg viewBox="0 0 620 140" role="img" aria-label="Series and parallel valve arrangements"><g font-size="14" fill="${blue}" font-weight="bold"><text x="150" y="20" text-anchor="middle">Series</text><text x="465" y="20" text-anchor="middle">Parallel</text></g><g stroke="${muted}" fill="none" stroke-width="2"><path d="M20 74H285M332 74H380V45H540V100H380V74M540 74H595"/></g>${[[100,59],[185,59],[435,30],[435,85]].map(([x,y],i)=>`<rect x="${x}" y="${y}" width="40" height="30" rx="3" fill="#e5edf6" stroke="${blue}"/><text x="${x+20}" y="${y+20}" text-anchor="middle" fill="${blue}" font-size="15">${i%2===0?'A':'B'}</text>`).join('')}</svg>`;}
+  function matrix(kind, probabilities){
+    const states=['G','FC','FO'];
+    let rows='', success=0;
+    for(const a of states){
+      let row=`<th>${a}</th>`;
+      for(const b of states){
+        const prob=probabilities[a]*probabilities[b];
+        const ok=kind==='series'
+          ? a!=='FC'&&b!=='FC'&&!(a==='FO'&&b==='FO')
+          : a!=='FO'&&b!=='FO'&&!(a==='FC'&&b==='FC');
+        if(ok)success+=prob;
+        row+=`<td class="${ok?'good':'bad'}">${ok?'✓':'×'} ${(100*prob).toFixed(2)}%</td>`;
+      }
+      rows+=`<tr>${row}</tr>`;
+    }
+    return `<h3>${kind==='series'?'Series':'Parallel'} states (two valves)</h3><table><thead><tr><th>A / B</th><th>G</th><th>FC</th><th>FO</th></tr></thead><tbody>${rows}</tbody></table><p class="teal"><strong>Sum of green cells: ${(100*success).toFixed(2)}%</strong></p>`;
+  }
+  function valveOutcomes(g,fc){
+    const fo=Math.max(0,1-g-fc);
+    return [
+      {name:'Single valve',reliability:g,unsafe:fc,unintended:fo,dash:'2 5'},
+      {name:'Two in series',reliability:(1-fc)**2-fo**2,unsafe:1-(1-fc)**2,unintended:fo**2,dash:''},
+      {name:'Two in parallel',reliability:(1-fo)**2-fc**2,unsafe:fc**2,unintended:1-(1-fo)**2,dash:'8 5'}
+    ];
+  }
+  const valvePercent=value=>`${(100*Math.max(0,value)).toFixed(2)}%`;
+  function valveTradeoff(g,fc,outcomes){
+    const flipped=choice('tradeoff-axes')==='unsafe';
+    const selectedColor='#173a6d';
+    const reference=[{g:.7,color:teal},{g:.8,color:blue},{g:.9,color:orange}]
+      .filter(item=>Math.abs(item.g-g)>1e-9);
+    const families=choice('tradeoff-reference')==='show'?[...reference,{g,color:selectedColor,selected:true}]:[{g,color:selectedColor,selected:true}];
+    const minG=Math.min(...families.map(family=>family.g));
+    const lower=choice('tradeoff-scale')==='full'?0:Math.min(.9,Math.floor(minG**2*10)/10);
+    const w=Math.max(300,Math.min(780,$('results').clientWidth-36)),h=w<500?345:420;
+    const l=62,r=23,t=24,b=57, xmax=1, ymin=flipped?0:lower,ymax=flipped?1-lower:1;
+    const X=x=>l+(x-lower)/(xmax-lower)*(w-l-r);
+    const Y=y=>h-b-(y-ymin)/(ymax-ymin)*(h-t-b);
+    const coordinates=outcome=>flipped?[outcome.reliability,outcome.unsafe]:[1-outcome.unsafe,outcome.reliability];
+    const xlabel=flipped?'Reliability Rₛ':'Safety 1 − Pᵤ';
+    const ylabel=flipped?'Unsafe failure Pᵤ':'Reliability Rₛ';
+    let graph=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${ylabel} versus ${xlabel} for single, series and parallel valve arrangements">`;
+    for(let i=0;i<=5;i++){
+      const x=lower+(xmax-lower)*i/5,y=ymin+(ymax-ymin)*i/5;
+      graph+=`<path d="M${X(x)} ${t}V${h-b} M${l} ${Y(y)}H${w-r}" stroke="#dbe5ee" fill="none"/><text x="${X(x)}" y="${h-b+18}" text-anchor="middle" fill="${muted}" font-size="11">${fmt(x*100,1)}%</text><text x="${l-7}" y="${Y(y)+4}" text-anchor="end" fill="${muted}" font-size="11">${fmt(y*100,1)}%</text>`;
+    }
+    graph+=`<path d="M${l} ${t}V${h-b}H${w-r}" fill="none" stroke="${muted}"/><text x="${(l+w-r)/2}" y="${h-10}" text-anchor="middle" font-size="13" fill="${muted}">${xlabel}</text><text transform="translate(16 ${(h-b+t)/2}) rotate(-90)" text-anchor="middle" font-size="13" fill="${muted}">${ylabel}</text>`;
+    for(const family of families){
+      const sweep=Array.from({length:161},(_,i)=>valveOutcomes(family.g,(1-family.g)*i/160));
+      for(const [j,outcome] of sweep[0].entries()){
+        const points=sweep.map(states=>coordinates(states[j]));
+        const path=points.map(([x,y],i)=>`${i===0?'M':'L'}${X(x)},${Y(y)}`).join('');
+        graph+=`<path d="${path}" fill="none" stroke="${family.color}" stroke-width="${family.selected?3:2}" stroke-dasharray="${outcome.dash}" stroke-linecap="round" opacity="${family.selected?1:.85}"><title>${outcome.name}, g = ${pct(family.g)}</title></path>`;
+      }
+    }
+    const [idealX,idealY]=coordinates({reliability:1,unsafe:0});
+    graph+=`<circle cx="${X(idealX)}" cy="${Y(idealY)}" r="5" fill="white" stroke="${selectedColor}" stroke-width="2"/><text x="${X(idealX)-10}" y="${Y(idealY)+(flipped?-9:-10)}" text-anchor="end" font-size="11" font-weight="bold" fill="${selectedColor}">g = 1 (ideal)</text>`;
+    if(g<1){
+      for(const outcome of outcomes){
+        const [x,y]=coordinates(outcome);
+        graph+=`<circle cx="${X(x)}" cy="${Y(y)}" r="5" fill="${selectedColor}" stroke="white" stroke-width="1.8"><title>${outcome.name}: Rₛ = ${valvePercent(outcome.reliability)}, Pᵤ = ${valvePercent(outcome.unsafe)}, qFC = ${pct(fc)}</title></circle>`;
+      }
+    }
+    graph+='</svg>';
+    const familyLegend=legend(families.map(family=>({color:family.color,label:`g = ${fmt(family.g*100)}%${family.selected?' (selected)':''}`})));
+    const styleLegend=`<div class="legend"><span><i style="height:0;border-top:3px dotted ${muted}"></i>Single valve</span><span><i style="height:0;border-top:3px solid ${muted}"></i>Two in series</span><span><i style="height:0;border-top:3px dashed ${muted}"></i>Two in parallel</span><span>● Selected q<sub>FC</sub></span></div>`;
+    return graph+familyLegend+styleLegend;
+  }
+  function valve(){
+    const healthy=val('healthy');
+    const maxFC=100-healthy;
+    const fcInput=$('qfc');
+    fcInput.max=maxFC;
+    fcInput.value=Math.min(maxFC,val('qfc'));
+    fcInput.disabled=maxFC===0;
+    $('qfc-out').textContent=`${fcInput.value}%`;
+    const g=healthy/100,fc=val('qfc')/100,fo=(maxFC-val('qfc'))/100;
+    $('qfo-value').textContent=pct(fo);
+    const outcomes=valveOutcomes(g,fc);
+    const probabilities={G:g,FC:fc,FO:fo};
+    const detailsOpen=$('valve-details')?.open;
+    const rows=outcomes.map(outcome=>[outcome.name,valvePercent(outcome.reliability),valvePercent(outcome.unsafe),valvePercent(1-outcome.unsafe),valvePercent(outcome.unintended)]);
+    $('results').innerHTML=`<h2>Reliability and safety trade-off</h2><p>At each fixed g, the full curve sweeps q<sub>FC</sub> from zero to 1 − g. The three dots show your current failure-mode split.</p>${valveTradeoff(g,fc,outcomes)}<h3>Selected valve design and resulting system probabilities</h3>${metrics([['Healthy g',pct(g)],['Fail closed qFC',pct(fc)],['Fail open qFO',pct(fo)]])}${table(['Configuration','Reliability Rₛ','Unsafe failure Pᵤ','Safety 1−Pᵤ','Unintended discharge'],rows)}<p class="note">When g = 1, all three configurations give Rₛ = 100% and Pᵤ = 0%. With a fixed g below 1, the split between failure modes and the arrangement both affect the outcome.</p><details id="valve-details" ${detailsOpen?'open':''} style="margin-top:16px"><summary style="cursor:pointer;color:var(--blue);font-weight:bold">How the two-valve states determine reliability</summary>${diagrams()}<div class="plotrow"><div>${matrix('series',probabilities)}</div><div>${matrix('parallel',probabilities)}</div></div><p class="desc">Rows: valve A; columns: valve B. G = healthy, FC = fail closed, FO = fail open. ✓ Both commands succeed. × At least one command fails. The sum of green cell probabilities is the system reliability.</p></details>`;
+  }
+  function valvePreset(fc,fo){
+    const healthy=100-fc-fo;
+    $('healthy').value=healthy;
+    $('healthy-out').textContent=`${healthy}%`;
+    $('qfc').max=100-healthy;
+    $('qfc').value=fc;
+    render();
+  }
+  const conv=(a,b,t)=>Math.abs(a-b)<1e-10?t*Math.exp(-a*t):(Math.exp(-a*t)-Math.exp(-b*t))/(b-a);
+  function probs(kind,t,la,plus,wait,p){let a,b,c,d;if(kind==='active'){a=Math.exp(-2*la*t);b=c=la*conv(2*la,plus,t);}else{a=Math.exp(-(la+wait)*t);b=la*(1-p)*conv(la+wait,plus,t);c=wait*conv(la+wait,la,t);}d=Math.max(0,1-a-b-c);return [a,b,c,d];}
+  function stateDiagram(kind,la,plus,wait,p,values){
+    const active=kind==='active';
+    const first=active?'Both active':'A active, B waiting';
+    const a=active?la:la*(1-p),b=active?la:wait;
+    const extra=!active&&p>0?`<path d="M310 72V209" stroke="${orange}" stroke-width="2" marker-end="url(#transfer-arrow)"/><text x="322" y="142" fill="${orange}" font-size="13">${fmt(la*p,4)}/h</text>`:'';
+    const nodes=[[310,43,first],[135,146,'B alone'],[485,146,'A alone'],[310,239,'System failed']];
+    return `<svg viewBox="0 0 620 272" role="img" aria-label="State transition diagram with state probabilities">
+      <defs>
+        <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="${muted}"/></marker>
+        <marker id="transfer-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="${orange}"/></marker>
+      </defs>
+      <g stroke="${muted}" fill="none" stroke-width="1.8" marker-end="url(#arrow)">
+        <path d="M250 72L147 116"/><path d="M370 72L473 116"/>
+        <path d="M147 175L260 209"/><path d="M473 175L360 209"/>
+      </g>
+      ${extra}
+      ${nodes.map(([x,y,label],i)=>`<rect x="${x-83}" y="${y-29}" width="166" height="58" rx="5" fill="${i===3?'#fbecec':'#e5edf6'}" stroke="${i===3?red:blue}"/><text x="${x}" y="${y-4}" text-anchor="middle" font-size="14" fill="${blue}">${i+1} · ${label}</text><text x="${x}" y="${y+16}" text-anchor="middle" font-size="16" fill="${i===3?red:teal}" font-weight="bold">${pct(values[i])}</text>`).join('')}
+      <g font-size="13" fill="${muted}" text-anchor="middle">
+        <text x="184" y="81">${fmt(a,4)}/h</text><text x="436" y="81">${fmt(b,4)}/h</text>
+        <text x="170" y="218">${fmt(plus,4)}/h</text><text x="450" y="218">${fmt(active?plus:la,4)}/h</text>
+      </g>
+    </svg>`;
+  }
+  function states(){
+    const kind=choice('kind'),active=kind==='active',la=val('rate');
+    $('rate-label').textContent=active?'Shared-load hazard λ (per h)':'A running hazard (per h)';
+    $('full-label').textContent=active?'Full-load hazard λ⁺ ≥ λ (per h)':'B running hazard (per h)';
+    $('full').min=active?la:0;
+    if(active&&val('full')<la)$('full').value=la;
+    $('full-out').textContent=$('full').value;
+    $('wait').disabled=$('switch').disabled=active;
+    $('wait-out').textContent=active?'N/A':$('wait').value;
+    $('switch-out').textContent=active?'N/A':`${$('switch').value}%`;
+    const full=val('full'),wait=val('wait'),p=val('switch')/100,t=val('age');
+    const v=probs(kind,t,la,full,wait,p),colors=[blue,teal,orange,red];
+    const labels=['P₁(t)',active?'P₂(t) = P₃(t)':'P₂(t)','P₃(t)','P₄(t)'];
+    const s=(active?[0,1,3]:[0,1,2,3]).map(i=>({color:colors[i],label:labels[i],points:curve(x=>probs(kind,x,la,full,wait,p)[i],200)}));
+    s.push({color:'#243b53',label:'System Rₛ(t)',points:curve(x=>1-probs(kind,x,la,full,wait,p)[3],200),dash:'dotted'});
+    $('results').innerHTML=`<h2>System at ${t} h</h2>${metrics([['System reliability',pct(1-v[3])],['Both available',pct(v[0])],['One active',pct(v[1]+v[2])],['System failed',pct(v[3])]])}<div class="plotrow"><div>${stateDiagram(kind,la,full,wait,p,v)}</div><div>${chart(s,{xmax:200,ylabel:'State probability',vertical:t})}</div></div><p class="note">R<sub>S</sub>(t) = P₁(t) + P₂(t) + P₃(t). The four state probabilities sum to ${fmt(v.reduce((a,b)=>a+b,0),6)}.</p>`;
+  }
+  let singleSeed=1721, fleetSeed=7193, histories=[], singleIterator, singleHistory, replayDraws=null, singleAxisMax=100;
+  let singleTimer=null, batchTimer=null, batchAge=0, batchView='age', batchPage=0, failureWindow=null;
+  const pageSize=24, life=(u,b,eta)=>eta*(-Math.log(u))**(1/b);
+  const model=()=>({kind:choice('kind'),b:val('beta'),eta:val('eta'),full:val('etaFull'),wait:val('wait'),p:val('switch')/100});
+  const sampleTime=t=>Number.isFinite(t)?`${fmt(t,3)} h`:'∞';
+  function* historySteps(random,m){
+    const {kind,b,eta,full,wait,p}=m, active=kind==='active';
+    const h={path:[1],ok:false};
+    const step=(stage,message)=>({...h,stage,message,path:[...h.path]});
+    yield step('ready','Begin in state 1 at age zero. Sample the initial lifetime of each pump independently.');
+    h.ua=random(); h.a=life(h.ua,b,eta);
+    yield step('a',`Pump A: U_A = ${fmt(h.ua,6)}, ${active?'shared-duty':'running'} lifetime T_A = ${sampleTime(h.a)}.`);
+    h.ub=random(); h.second=active?life(h.ub,b,eta):wait>0?-Math.log(h.ub)/wait:Infinity;
+    yield step('b',active?`Pump B: U_B = ${fmt(h.ub,6)}, shared-duty lifetime T_B = ${sampleTime(h.second)}.`:wait>0?`Pump B waits: U_B = ${fmt(h.ub,6)}, waiting lifetime T_B⁻ = ${sampleTime(h.second)}. B may fail before A demands it.`:'The standby hazard is zero. B cannot fail while waiting (T_B⁻ = ∞).');
+    h.first=Math.min(h.a,h.second);
+    if(active){
+      h.trigger=h.a<=h.second?'A':'B'; h.ok=true; h.path.push(h.trigger==='A'?2:3);
+      const survivor=h.trigger==='A'?'B':'A';
+      yield step('compare',`The earlier draw is ${h.trigger}'s at ${sampleTime(h.first)}. ${survivor} survives to that age and takes the full load. Its longer initial draw was for continued shared duty.`);
+      h.u=random(); h.remaining=full*(-Math.log(h.u)+(h.first/full)**b)**(1/b)-h.first;
+      h.total=h.first+h.remaining;
+      yield step('remaining',`Sample the conditional remaining life of ${survivor} with a new U = ${fmt(h.u,6)}. S = ${sampleTime(h.remaining)} using the full-load hazard at its attained age.`);
+    }else if(h.second<=h.a){
+      h.trigger='B (standby)'; h.path.push(3);
+      yield step('compare',`B's waiting lifetime is shorter. It fails at ${sampleTime(h.first)} while A continues on its original running-life draw.`);
+      h.remaining=0; h.total=h.a;
+    }else{
+      h.trigger='A'; h.pendingTransfer=true;
+      yield step('compare',`A fails at ${sampleTime(h.a)}. B is still available because its waiting lifetime is longer. Test whether the transfer succeeds.`);
+      h.transfer=random(); h.pendingTransfer=false; h.ok=h.transfer>=p;
+      if(!h.ok){
+        h.remaining=0; h.total=h.a; h.path.push(4);
+        yield step('complete',`Transfer draw U = ${fmt(h.transfer,6)} is below p = ${fmt(p,4)}. The system fails immediately at ${sampleTime(h.total)}.`);
+        return;
+      }
+      h.path.push(2);
+      yield step('transfer',`Transfer draw U = ${fmt(h.transfer,6)} is at least p = ${fmt(p,4)}. B starts successfully with its running-age clock at zero.`);
+      h.u=random(); h.remaining=life(h.u,b,full); h.total=h.a+h.remaining;
+      yield step('remaining',`Sample B's running lifetime with new U = ${fmt(h.u,6)}. S_B = ${sampleTime(h.remaining)} from its running distribution.`);
+    }
+    h.path.push(4);
+    yield step('complete',`The system fails at T_S = ${sampleTime(h.total)}. The sampled path is ${h.path.join(' → ')}.`);
+  }
+  function sampleHistory(random,kind,b,eta,full,wait,p){
+    let last;
+    for(const step of historySteps(random,{kind,b,eta,full,wait,p}))last=step;
+    return last;
+  }
+  function survival(data,max){const a=[...data].sort((x,y)=>x-y),points=[[0,1]];for(let i=0;i<a.length;i++){if(a[i]>max)break;points.push([a[i],1-(i+1)/a.length]);}points.push([max,points.at(-1)[1]]);return points;}
+  function histogram(values,max,binCount=18){const counts=Array(binCount).fill(0),dx=max/binCount;for(const x of values)counts[Math.min(binCount-1,Math.floor(x/dx))]++;return counts.map((v,i)=>[i*dx,(i+1)*dx,v/values.length/dx]);}
+  function sampledStateDiagram(h,kind,p){
+    const active=kind==='active',middle=h.path.find(state=>state===2||state===3);
+    const time=value=>Number.isFinite(value)?fmt(value,3)+' h':'∞';
+    const draw=value=>fmt(value,6);
+    const isTaken=(from,to)=>h.path.includes(from)&&h.path[h.path.indexOf(from)+1]===to;
+    const arrows=[
+      {from:1,to:2,d:'M258 62L157 122',x:104,y:75,
+       lines:h.a===undefined?[active?'A shared-duty draw':'A running draw']:[active?'A shared-duty draw':'A running draw',`T_A = ${time(h.a)}`,`U_A = ${draw(h.ua)}`]},
+      {from:1,to:3,d:'M382 62L483 122',x:536,y:75,
+       lines:h.second===undefined?[active?'B shared-duty draw':'B standby draw']:Number.isFinite(h.second)?[active?'B shared-duty draw':'B standby draw',`${active?'T_B':'T_B⁻'} = ${time(h.second)}`,`U_B = ${draw(h.ub)}`]:['B standby','Zero waiting hazard','T_B⁻ = ∞']},
+      {from:2,to:4,d:'M157 183L259 251',x:112,y:211,
+       lines:middle===2&&h.remaining!==undefined?[active?'B remaining-life draw':'B running-life draw',`S_B = ${time(h.remaining)}`,`U = ${draw(h.u)}`]:[]},
+      {from:3,to:4,d:'M483 183L381 251',x:528,y:211,
+       lines:middle===3?(active?(h.remaining===undefined?[]:['A remaining-life draw',`S_A = ${time(h.remaining)}`,`U = ${draw(h.u)}`]):['A continues','Original running draw',`T_A = ${time(h.a)}`]):[]}
+    ];
+    if(!active&&p>0){
+      arrows.push({from:1,to:4,d:'M320 62V251',x:320,y:92,lines:[],transfer:true});
+    }
+    const nodes=[
+      {id:1,x:320,y:34,label:active?'Both active':'A runs, B waits',t:0},
+      {id:2,x:155,y:153,label:'B alone',t:middle===2?h.first:null},
+      {id:3,x:485,y:153,label:'A alone',t:middle===3?h.first:null},
+      {id:4,x:320,y:282,label:'System failed',t:h.path.includes(4)?h.total:null}
+    ];
+    let svg='<svg viewBox="0 0 640 316" font-family="Arial,sans-serif" role="img" aria-label="Sampled state path '+h.path.join(' to ')+'">';
+    svg+=`<defs>
+      <marker id="sample-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="${teal}"/></marker>
+      <marker id="sample-other-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#a4b2c0"/></marker>
+      <marker id="sample-transfer-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="${orange}"/></marker>
+    </defs>`;
+    for(const arrow of arrows){
+      const chosen=isTaken(arrow.from,arrow.to),planned=h.stage==='remaining'&&arrow.from===middle&&arrow.to===4;
+      const candidateDraw=h.first===undefined&&arrow.from===1&&(arrow.to===2&&h.a!==undefined||arrow.to===3&&h.second!==undefined);
+      const color=chosen?(arrow.transfer?orange:teal):planned?orange:'#a4b2c0';
+      const marker=chosen?(arrow.transfer?'sample-transfer-arrow':'sample-arrow'):planned?'sample-transfer-arrow':'sample-other-arrow';
+      const textColor=chosen?teal:planned?orange:candidateDraw?blue:muted;
+      svg+=`<path d="${arrow.d}" fill="none" stroke="${color}" stroke-width="${chosen?3:1.7}" ${chosen?'':'stroke-dasharray="5 4"'} marker-end="url(#${marker})"/>`;
+      svg+=arrow.lines.map((line,i)=>`<text x="${arrow.x}" y="${arrow.y+i*16}" font-size="14" text-anchor="middle" fill="${textColor}" font-weight="${i===1?'bold':'normal'}">${line}</text>`).join('');
+      if(!active&&arrow.from===1&&arrow.to===2){
+        svg+=`<rect x="169" y="78" width="110" height="34" rx="4" fill="white" stroke="${color}"/><text x="224" y="91" text-anchor="middle" font-size="12" fill="${chosen?teal:muted}">${chosen?'Transfer succeeded':'Transfer succeeds'}</text><text x="224" y="105" text-anchor="middle" font-size="12" fill="${chosen?teal:muted}">${chosen?'U = '+draw(h.transfer):'On A failure'}</text>`;
+      }
+      if(arrow.transfer){
+        svg+=`<rect x="272" y="140" width="96" height="37" rx="4" fill="white" stroke="${color}"/><text x="320" y="154" text-anchor="middle" font-size="13" fill="${chosen?orange:muted}">${chosen?'Transfer failed':'Transfer fails'}</text><text x="320" y="169" text-anchor="middle" font-size="13" fill="${chosen?orange:muted}">${chosen?'U = '+draw(h.transfer):'On A failure'}</text>`;
+      }
+    }
+    for(const node of nodes){
+      const visited=node.t!==null,failed=node.id===4&&visited;
+      const fill=failed?'#fbecec':visited?'#e3f2ee':'#f4f7fa';
+      const stroke=failed?red:visited?teal:'#a4b2c0';
+      svg+=`<rect x="${node.x-102}" y="${node.y-28}" width="204" height="56" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${visited?2:1.2}"/><text x="${node.x}" y="${node.y-4}" text-anchor="middle" font-size="16" font-weight="bold" fill="${visited?blue:muted}">${node.id} · ${node.label}</text><text x="${node.x}" y="${node.y+17}" text-anchor="middle" font-size="15" fill="${stroke}">${visited?'t = '+time(node.t):h.stage==='complete'?'Not visited':'Pending'}</text>`;
+    }
+    return svg+'</svg>';
+  }
+  function timelineLimit(h){
+    const largest=Math.max(.001,...[h.a,h.second,h.total].filter(Number.isFinite));
+    const increment=10**Math.floor(Math.log10(largest))/5;
+    return Math.ceil(1.05*largest/increment)*increment;
+  }
+  function historySvg(h,kind,max=timelineLimit(h)){
+    const active=kind==='active',candidate=h.first===undefined,complete=h.stage==='complete';
+    const X=t=>95+t/max*500;
+    const line=(a,b,y,color,dash=false)=>`<path d="M${X(a)} ${y}H${X(b)}" stroke="${color}" stroke-width="5" ${dash?'stroke-dasharray="5 4"':''}/>`;
+    const dot=(t,y,color,open=false)=>`<circle cx="${X(t)}" cy="${y}" r="4" fill="${open?'white':color}" stroke="${color}" stroke-width="1.5"/>`;
+    let svg=`<svg viewBox="0 0 620 195" data-axis-max="${max}" role="img" aria-label="Pump operating history on a fixed age axis from zero to ${fmt(max,3)} hours">`;
+    svg+=`<path d="M95 145H595" stroke="${muted}"/><text x="595" y="185" text-anchor="end" font-size="12">Age t (h)</text>`;
+    for(let i=0;i<=4;i++){
+      const t=max*i/4,x=X(t);
+      svg+=`<path d="M${x} 145v5" stroke="${muted}"/><text x="${x}" y="163" text-anchor="middle" font-size="12" fill="${muted}">${fmt(t,max<10?3:1)}</text>`;
+    }
+    for(const [i,label] of ['Pump A','Pump B','System'].entries())svg+=`<text x="80" y="${32+i*36}" text-anchor="end" font-size="14">${label}</text>`;
+    if(candidate){
+      for(const [i,t] of [h.a,h.second].entries()){
+        const y=28+i*36,color=i===1&&!active?muted:blue;
+        if(Number.isFinite(t))svg+=line(0,t,y,color,true)+dot(t,y,color,true)+`<text x="${X(t)>525?X(t)-5:X(t)+5}" y="${y-9}" text-anchor="${X(t)>525?'end':'start'}" font-size="12" fill="${color}">${fmt(t,2)} h</text>`;
+        else if(t===Infinity)svg+=`<text x="103" y="${y+4}" font-size="13" fill="${muted}">Waiting lifetime ∞</text>`;
+        else svg+=`<text x="103" y="${y+4}" font-size="13" fill="${muted}">Awaiting draw</text>`;
+      }
+      svg+=`<text x="103" y="104" font-size="13" fill="${muted}">Compare the candidate lifetimes</text>`;
+    }else{
+      const first=h.first,end=Number.isFinite(h.total)?h.total:first;
+      const survivor=h.path.includes(2)?'B':h.path.includes(3)?'A':null;
+      const bFailedWaiting=!active&&h.trigger==='B (standby)';
+      const transferFailed=!active&&complete&&h.path.length===2;
+      svg+=line(0,first,28,blue)+line(0,first,64,active?blue:muted,!active);
+      if(h.trigger==='A')svg+=dot(first,28,red);
+      else svg+=dot(first,64,red);
+      if(survivor&&end>first){
+        const y=survivor==='A'?28:64,color=bFailedWaiting?blue:orange;
+        svg+=line(first,end,y,color,!complete)+dot(end,y,complete?red:color,!complete);
+      }
+      if(transferFailed)svg+=`<path d="M${X(first)-5} 59l10 10m0 -10l-10 10" stroke="${orange}" stroke-width="2.5"/>`;
+      svg+=line(0,complete?end:first,100,teal);
+      if(!complete&&end>first)svg+=line(first,end,100,teal,true);
+      if(complete)svg+=dot(end,100,red);
+      svg+=`<path d="M${X(first)} 12V145 ${end!==first?`M${X(end)} 12V145`:''}" stroke="${muted}" stroke-dasharray="4 4"/>`;
+      const eventLabel=(t,y,label)=>`<text x="${X(t)>510?X(t)-4:X(t)+4}" y="${y}" font-size="12" text-anchor="${X(t)>510?'end':'start'}" fill="${muted}">${label} = ${fmt(t,3)} h</text>`;
+      if(complete&&end===first)svg+=eventLabel(first,130,'Tₛ');
+      else{
+        svg+=eventLabel(first,117,'First');
+        if(end!==first)svg+=eventLabel(end,133,complete?'Tₛ':'End');
+      }
+    }
+    return svg+'</svg>';
+  }
+  function nextSampleLabel(h){
+    const active=model().kind==='active';
+    return {ready:'Sample pump A',a:'Sample pump B',b:'Compare the two draws',compare:active?'Sample remaining life':h.pendingTransfer?'Sample transfer outcome':'Follow A to failure',transfer:'Sample B running life',remaining:'Follow to system failure',complete:'History complete'}[h.stage];
+  }
+  function singleRandom(){
+    if(!replayDraws)return rng(singleSeed);
+    let i=0;return ()=>replayDraws[i++];
+  }
+  function stopSingle(){if(singleTimer!==null){clearInterval(singleTimer);singleTimer=null;}if($('samplePlay'))$('samplePlay').textContent='▶ Play sampling';}
+  function startSingle(){
+    stopSingle();
+    const m=model();
+    const preview=sampleHistory(singleRandom(),m.kind,m.b,m.eta,m.full,m.wait,m.p);
+    singleAxisMax=timelineLimit(preview);
+    singleIterator=historySteps(singleRandom(),m);
+    singleHistory=singleIterator.next().value;
+    renderSingle();
+  }
+  function nextSample(){
+    if(singleHistory.stage==='complete')return;
+    const next=singleIterator.next();
+    if(next.done)return;
+    singleHistory=next.value;
+    if(singleHistory.stage==='complete')stopSingle();
+    renderSingle();
+  }
+  function playSample(){
+    if(singleTimer!==null){stopSingle();return;}
+    if(singleHistory.stage==='complete')startSingle();
+    nextSample();
+    if(singleHistory.stage!=='complete'){
+      singleTimer=setInterval(nextSample,1200);
+      $('samplePlay').textContent='❚❚ Pause sampling';
+    }
+  }
+  function renderSingle(){
+    const h=singleHistory,kind=model().kind,active=kind==='active';
+    $('sampleNext').textContent=h.stage==='complete'?nextSampleLabel(h):'Next step: '+nextSampleLabel(h);
+    $('sampleNext').disabled=h.stage==='complete';
+    $('singleStage').textContent={ready:'Ready to sample',a:'Step 1 — Draw A',b:'Step 2 — Draw B',compare:'Step 3 — Compare lifetimes',transfer:'Step 4 — Transfer on demand',remaining:'Sample the new remaining lifetime',complete:'Completed history'}[h.stage];
+    $('singleStatus').textContent=h.message;
+    $('singleVisual').innerHTML=`<div><h3>Sampled state-transition path</h3>${sampledStateDiagram(h,kind,model().p)}${legend([{color:teal,label:'Sampled transition'},{color:'#a4b2c0',label:'Alternative transition',dash:true},...(!active&&h.path.length===2&&h.path.includes(4)?[{color:orange,label:'Transfer failure'}]:[]),...(h.stage==='remaining'?[{color:orange,label:'Sampled next lifetime',dash:true}]:[])])}</div><div><h3>Pump operating history</h3>${historySvg(h,kind,singleAxisMax)}<p class="desc">Fixed time axis for this history, including all finite candidate lifetimes and the system failure age.</p>${legend([{color:blue,label:active?'Shared duty':'A running'},{color:orange,label:active?'Full load':'B running'},{color:teal,label:'System working'},...(!active?[{color:muted,label:'Standby',dash:true}]:[]),...(h.first===undefined?[{color:muted,label:'Candidate lifetime',dash:true}]:[])])}</div>`;
+    $('singleResult').innerHTML=h.stage==='complete'?metrics([['First transition',sampleTime(h.first)],['Service after first transition',sampleTime(h.total-h.first)],['System failure Tₛ',sampleTime(h.total)]]):'';
+  }
+  function replayFromFleet(index){
+    const h=histories[index];
+    stopSingle();
+    replayDraws=[h.ua,h.ub,...(h.transfer!==undefined?[h.transfer]:[]),...(h.u!==undefined?[h.u]:[])];
+    singleHistory=h;singleAxisMax=timelineLimit(h);singleIterator=null;
+    renderSingle();
+    $('singlePanel').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  let fleetData=null,plotStart=null;
+  const fleetMax=()=>fleetData?.max||100;
+  function stateAt(h,t){if(t>=h.total)return 4;return t>=h.first?(h.path.find(j=>j===2||j===3)||1):1;}
+  function finalCause(h,kind){
+    if(kind==='active')return h.trigger==='A'?'B fails at full load':'A fails at full load';
+    return h.trigger==='B (standby)'?'A fails after standby loss':h.ok?'B fails after transfer':'Transfer fails on demand';
+  }
+  function miniState(h,t,kind,p){
+    const state=stateAt(h,t),visited=h.path.slice(0,h.path.indexOf(state)+1),failed=state===4;
+    const pos={1:[90,13],2:[37,43],3:[143,43],4:[90,73]};
+    const edges=[[1,2],[1,3],[2,4],[3,4],...(kind==='standby'&&p>0?[[1,4]]:[])];
+    let svg='<svg viewBox="0 0 180 88" aria-hidden="true">';
+    for(const [i,j] of edges){
+      const taken=visited.includes(i)&&visited[visited.indexOf(i)+1]===j;
+      svg+=`<path d="M${pos[i].join(' ')}L${pos[j].join(' ')}" stroke="${taken?teal:'#b8c5d1'}" stroke-width="${taken?2.7:1.3}" ${taken?'':'stroke-dasharray="3 3"'} fill="none"/>`;
+    }
+    for(const [i,[x,y]] of Object.entries(pos)){
+      const id=Number(i),current=id===state,used=visited.includes(id),color=current&&failed?red:used?teal:'#a4b2c0';
+      svg+=`<rect x="${x-19}" y="${y-10}" width="38" height="20" rx="4" fill="${current?(failed?'#fbecec':'#e3f2ee'):'#fff'}" stroke="${color}" stroke-width="${current?2.5:1.2}"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="12" font-weight="${current?'bold':'normal'}" fill="${color}">${id}</text>`;
+    }
+    return svg+'</svg>';
+  }
+  function stopBatch(){
+    if(batchTimer!==null){clearInterval(batchTimer);batchTimer=null;}
+    if($('batchPlay'))$('batchPlay').textContent='▶ Play all histories';
+  }
+  function clearFleet(){
+    stopBatch();histories=[];fleetData=null;plotStart=null;batchAge=0;batchPage=0;failureWindow=null;batchView='age';
+    $('fleetResults').hidden=true;$('clearFleet').disabled=true;
+    $('batchStatus').textContent='Generate a fleet to compare its histories and lifetime distribution.';
+  }
+  function runFleet(){
+    stopBatch();const m=model(),n=val('count'),random=rng(++fleetSeed);
+    histories=[sampleHistory(singleRandom(),m.kind,m.b,m.eta,m.full,m.wait,m.p),...Array.from({length:n-1},()=>sampleHistory(random,m.kind,m.b,m.eta,m.full,m.wait,m.p))];
+    const times=histories.map(h=>h.total),max=Math.max(100,Math.ceil(Math.max(...times)/10)*10);
+    const series=[{color:blue,label:'Simulated system reliability',points:survival(times,max),step:true}];
+    if(Math.abs(m.b-1)<.0001)series.push({color:orange,label:'Analytical constant-rate benchmark',points:curve(x=>1-probs(m.kind,x,1/m.eta,1/m.full,m.wait,m.p)[3],max),dash:true});
+    fleetData={times,max,bars:histogram(times,max),series,mttf:times.reduce((a,b)=>a+b,0)/n};
+    batchAge=0;batchView='age';batchPage=0;failureWindow=null;
+    $('batchAge').max=max;$('batchAge').value=0;
+    $('fleetFilter').value='all';$('failureStart').value=0;$('failureEnd').value=max;
+    $('fleetResults').hidden=false;$('clearFleet').disabled=false;
+    $('batchStatus').textContent=`Generated ${n.toLocaleString()} histories. Run 1 uses the same draws as the single-system example.`;
+    renderFleet();
+  }
+  function inFailureWindow(t){
+    if(!failureWindow)return true;
+    const [a,b]=failureWindow;
+    return a===b?Math.abs(t-a)<=.005:t>=a&&t<=b;
+  }
+  function selectFailures(start,end){
+    if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<start){$('rangeError').textContent='Enter a nonnegative time range with the end at or after the start.';return;}
+    $('rangeError').textContent='';stopBatch();failureWindow=[start,end];batchView='failure';batchPage=0;
+    $('failureStart').value=fmt(start,3).replaceAll(',','');$('failureEnd').value=fmt(end,3).replaceAll(',','');
+    renderFleet();
+  }
+  function changeBatchView(view){
+    stopBatch();batchView=view;batchPage=0;
+    if(view==='failure'){
+      if(!failureWindow)failureWindow=[0,fleetMax()];
+      $('failureStart').value=fmt(failureWindow[0],3).replaceAll(',','');
+      $('failureEnd').value=fmt(failureWindow[1],3).replaceAll(',','');
+    }
+    $('rangeError').textContent='';renderFleet();
+  }
+  function playBatch(){
+    if(batchTimer!==null){stopBatch();return;}
+    if(batchView!=='age'||!fleetData)return;
+    if(batchAge>=fleetMax())batchAge=0;
+    batchTimer=setInterval(()=>{
+      batchAge=Math.min(fleetMax(),batchAge+fleetMax()/110);
+      renderFleet();
+      if(batchAge>=fleetMax())stopBatch();
+    },100);
+    $('batchPlay').textContent='❚❚ Pause histories';
+  }
+  function renderFleet(){
+    if(!fleetData)return;
+    const kind=model().kind,inspecting=batchView==='failure',n=histories.length;
+    $('commonMode').setAttribute('aria-pressed',String(!inspecting));$('failureMode').setAttribute('aria-pressed',String(inspecting));
+    $('batchAge').disabled=$('batchPlay').disabled=$('batchReset').disabled=inspecting;
+    $('fleetFilter').disabled=inspecting;$('batchAge').value=batchAge;
+    $('batchAgeValue').textContent=inspecting?'Inactive':sampleTime(batchAge);
+    $('missionMetrics').hidden=inspecting;
+    const alive=fleetData.times.filter(t=>t>batchAge).length,r=alive/n;
+    $('missionMetrics').innerHTML=metrics([['Systems still working',`${alive.toLocaleString()} / ${n.toLocaleString()}`],['Estimated reliability R̂ₛ(t)',pct(r)],['Monte Carlo standard error (percentage points)',`${(100*Math.sqrt(r*(1-r)/n)).toFixed(2)}`]]);
+    const filter=choice('fleetFilter');
+    const selected=histories.map((h,i)=>({h,i})).filter(({h})=>inspecting?inFailureWindow(h.total):filter==='all'||(filter==='working'?h.total>batchAge:h.total<=batchAge));
+    $('sampledTitle').textContent=inspecting?'Sampled systems at their own failure ages':'Sampled systems at the same mission age';
+    $('failureSummary').hidden=!inspecting;
+    if(inspecting)$('failureSummary').textContent=`${selected.length.toLocaleString()} of ${n.toLocaleString()} systems (${pct(selected.length/n)}) failed from ${sampleTime(failureWindow[0])} to ${sampleTime(failureWindow[1])}. Each card shows its own final transition.`;
+    const pages=Math.max(1,Math.ceil(selected.length/pageSize));batchPage=Math.max(0,Math.min(batchPage,pages-1));
+    $('batchCards').innerHTML=selected.slice(batchPage*pageSize,(batchPage+1)*pageSize).map(({h,i})=>{
+      const t=inspecting?h.total:batchAge,state=stateAt(h,t),failed=state===4;
+      const label=state===1?(kind==='active'?'Both active':'A runs, B waits'):state===2?'B alone':state===3?'A alone':'System failed';
+      return `<button type="button" class="fleet-mini ${failed?'down':'up'}" data-history="${i}" aria-label="Inspect run ${i+1}, ${label}"><span class="mini-title"><strong>Run ${i+1}</strong><span>${failed?'Failed':'Working'}</span></span>${miniState(h,t,kind,model().p)}<span class="mini-state">${label}</span><span class="mini-time">Tₛ = ${sampleTime(h.total)}</span>${failed?`<span class="mini-cause">${finalCause(h,kind)} · ${h.path.join(' → ')}</span>`:''}</button>`;
+    }).join('')||'<p class="empty-grid">No histories match this selection.</p>';
+    $('previousPage').disabled=batchPage===0;$('nextPage').disabled=batchPage+1>=pages;
+    $('pageInfo').textContent=selected.length?`${batchPage*pageSize+1}–${Math.min((batchPage+1)*pageSize,selected.length)} of ${selected.length.toLocaleString()}`:'0 histories';
+    const selectedBars=inspecting?fleetData.bars.filter(([a,b])=>failureWindow[0]===failureWindow[1]?a<=failureWindow[0]&&b>failureWindow[0]:b>failureWindow[0]&&a<failureWindow[1]):[];
+    const normalBars=fleetData.bars.filter(bar=>!selectedBars.includes(bar));
+    const bars=[{color:blue,label:'Sampled lifetime density',points:[],bars:normalBars}];
+    if(inspecting)bars.push({color:'#7654a6',label:'Selected failure window',points:[],bars:selectedBars});
+    $('failureHistogram').innerHTML=chart(bars,{xmax:fleetData.max,ymax:Math.max(...fleetData.bars.map(x=>x[2]))*1.1||1,ylabel:'Density (per h)',vertical:inspecting?null:batchAge});
+    $('fleetCurve').innerHTML=chart(fleetData.series,{xmax:fleetData.max,vertical:inspecting?null:batchAge,ylabel:'System reliability Rₛ(t)'});
+    $('fleetMean').textContent=`Estimated MTTF = ${sampleTime(fleetData.mttf)}`;
+  }
+  function histogramPosition(event){
+    const svg=$('failureHistogram').querySelector('svg');
+    if(!svg)return null;
+    const rect=svg.getBoundingClientRect(),x=(event.clientX-rect.left)*620/rect.width,y=(event.clientY-rect.top)*300/rect.height;
+    return {x,y,age:Math.max(0,Math.min(fleetMax(),(x-65)/(600-65)*fleetMax()))};
+  }
+  function histogramDown(event){
+    if(!fleetData||event.button!==0)return;
+    const pt=histogramPosition(event);
+    if(!pt||pt.x<65||pt.x>600||pt.y<15||pt.y>248)return;
+    stopBatch();plotStart=pt;
+    $('failureHistogram').setPointerCapture(event.pointerId);
+  }
+  function histogramUp(event){
+    if(!plotStart)return;
+    const end=histogramPosition(event),start=plotStart;plotStart=null;
+    if(!end)return;
+    if(Math.abs(end.x-start.x)>8)selectFailures(Math.min(start.age,end.age),Math.max(start.age,end.age));
+    else{
+      const bin=fleetData.bars[Math.min(fleetData.bars.length-1,Math.floor(end.age/fleetData.max*fleetData.bars.length))];
+      if(bin)selectFailures(bin[0],bin[1]);
+    }
+  }
+  function simulation(){renderSingle();if(fleetData)renderFleet();}
+  function resetSimulation(){
+    const active=model().kind==='active';
+    $('wait').disabled=$('switch').disabled=active;
+    $('eta-label').textContent=active?'Shared-duty scale η (h)':'A running scale η (h)';
+    $('etaFull-label').textContent=active?'Full-load scale η⁺ (h)':'B running scale η⁺ (h)';
+    $('wait-out').textContent=active?'N/A':$('wait').value;
+    $('switch-out').textContent=active?'N/A':$('switch').value+'%';
+    replayDraws=null;clearFleet();startSingle();
+  }
+  function initSimulation(){
+    setup('Sample state-dependent system histories','Either pump can maintain service alone, and failed pumps are not repaired. The running lifetimes have Weibull models with a common shape β. Active load sharing assumes identical pumps at each duty and uses the full-load hazard at the survivor’s actual operating age after the first failure. A standby pump can fail while waiting. If it starts successfully, its running age starts at zero.','Predict how a change in duty affects the remaining lifetime.','Compare the sampled histories for active load sharing and standby. How closely does the simulated fleet reliability approach the analytical constant-hazard result when β = 1?');
+    select('kind','Architecture',[['active','Active load sharing'],['standby','Standby']],resetSimulation);
+    range('beta','Weibull shape β',.5,3,1,.1,'',resetSimulation);
+    range('eta','Initial running scale η (h)',20,200,100,5,' h',resetSimulation);
+    range('etaFull','Full-load / B running scale η⁺ (h)',10,200,25,5,' h',resetSimulation);
+    range('wait','Standby hazard (per h)',0,.03,.002,.001,'',resetSimulation);
+    range('switch','Transfer failure probability',0,50,5,1,'%',resetSimulation);
+    $('results').setAttribute('aria-live','off');
+    $('results').innerHTML=`<section class="card" id="singlePanel" aria-labelledby="singleTitle">
+      <div class="lab-row"><h2 id="singleTitle">1. Sample and follow one system</h2><div class="lab-actions"><button id="newSample" type="button" class="secondary">New system</button><button id="replaySample" type="button" class="secondary">Restart draws</button></div></div>
+      <div class="lab-row"><strong id="singleStage" class="stage-label"></strong><div class="lab-actions"><button id="sampleNext" type="button">Next step: Sample pump A</button><button id="samplePlay" type="button" class="secondary">▶ Play sampling</button></div></div>
+      <p id="singleStatus" class="note" role="status"></p><div id="singleVisual" class="sample-history"></div>
+      <div id="singleResult"></div>
+    </section>
+    <section class="card" id="fleetPanel" aria-labelledby="fleetTitle">
+      <h2 id="fleetTitle">2. Zoom out — repeat the experiment</h2>
+      <div class="fleet-controls"><label for="count">Number of systems N<select id="count"><option>10</option><option>50</option><option>100</option><option>500</option><option selected>1000</option><option>5000</option></select></label><div class="lab-actions"><button id="runFleet" type="button">Simulate N histories</button><button id="clearFleet" type="button" class="secondary">Clear histories</button></div><p id="batchStatus" class="desc" role="status"></p></div>
+      <div id="fleetResults" hidden>
+        <div class="view-modes"><button id="commonMode" type="button" class="secondary" aria-pressed="true">Common mission age</button><button id="failureMode" type="button" class="secondary" aria-pressed="false">Inspect failures</button></div>
+        <div class="fleet-layout">
+          <section class="fleet-view"><h3 id="sampledTitle">Sampled systems at the same mission age</h3>
+            <label class="ctl" for="batchAge"><span>Common mission age t <output id="batchAgeValue"></output></span><input id="batchAge" type="range" min="0" max="100" step="any" value="0"></label>
+            <div class="lab-actions"><button id="batchPlay" type="button">▶ Play all histories</button><button id="batchReset" type="button" class="secondary">↺ Reset to 0 h</button><label for="fleetFilter" class="filter-label">Show <select id="fleetFilter"><option value="all">All systems</option><option value="working">Working systems</option><option value="failed">Failed systems</option></select></label></div>
+            <div id="missionMetrics"></div><p id="failureSummary" class="selection-summary" hidden></p><p class="desc">Select a card to inspect the individual lifetime draws above. Numbered nodes identify states 1–4.</p>
+            <div class="fleet-grid" id="batchCards"></div><div class="pager"><button id="previousPage" type="button" class="secondary">← Previous</button><span id="pageInfo"></span><button id="nextPage" type="button" class="secondary">Next →</button></div>
+          </section>
+          <section class="fleet-view"><h3>System time-to-failure distribution</h3><p class="desc">Click a histogram bin or drag across an age range to inspect failures.</p><div id="failureHistogram" class="interactive-histogram"></div>
+            <form id="failureRange" class="failure-range"><label>From (h)<input id="failureStart" type="number" min="0" step="any" required></label><label>To (h)<input id="failureEnd" type="number" min="0" step="any" required></label><button type="submit">Show failures</button></form><p id="rangeError" class="red desc" role="alert"></p>
+            <h3>System survivor curve</h3><div id="fleetCurve"></div><p class="desc" id="fleetMean"></p>
+          </section>
+        </div>
+      </div>
+    </section>`;
+    $('newSample').addEventListener('click',()=>{singleSeed++;replayDraws=null;startSingle();clearFleet();});
+    $('replaySample').addEventListener('click',startSingle);
+    $('sampleNext').addEventListener('click',()=>{stopSingle();nextSample();});
+    $('samplePlay').addEventListener('click',playSample);
+    $('runFleet').addEventListener('click',runFleet);$('clearFleet').addEventListener('click',clearFleet);
+    $('count').addEventListener('change',clearFleet);
+    $('commonMode').addEventListener('click',()=>changeBatchView('age'));$('failureMode').addEventListener('click',()=>changeBatchView('failure'));
+    $('batchAge').addEventListener('input',()=>{stopBatch();batchAge=val('batchAge');renderFleet();});
+    $('batchPlay').addEventListener('click',playBatch);$('batchReset').addEventListener('click',()=>{stopBatch();batchAge=0;renderFleet();});
+    $('fleetFilter').addEventListener('change',()=>{batchPage=0;renderFleet();});
+    $('previousPage').addEventListener('click',()=>{batchPage--;renderFleet();});$('nextPage').addEventListener('click',()=>{batchPage++;renderFleet();});
+    $('failureRange').addEventListener('submit',event=>{event.preventDefault();selectFailures($('failureStart').valueAsNumber,$('failureEnd').valueAsNumber);});
+    $('failureHistogram').addEventListener('pointerdown',histogramDown);$('failureHistogram').addEventListener('pointerup',histogramUp);$('failureHistogram').addEventListener('pointercancel',()=>{plotStart=null;});
+    $('batchCards').addEventListener('click',event=>{const card=event.target.closest('[data-history]');if(card)replayFromFleet(Number(card.dataset.history));});
+    resetSimulation();
+  }
+  const usesAdaptedRecords=Number(document.body.dataset.teachingDay)===13||activity==='field-fit';
+  const sourceTimes=usesAdaptedRecords
+    ? [150,250,340,560,340,1720,2470,4210,5230,6890]
+    : [150,340,560,800,1130,1720,2470,4210,5230,6890];
+  const sourceEvents=usesAdaptedRecords
+    ? [1,1,0,1,0,1,0,0,1,1]
+    : [1,0,1,1,0,1,0,0,1,1];
+  const editableFitting=day===14&&usesAdaptedRecords;
+  let editableRows=[],focusedRecord=1;
+  const fieldRecords=()=>sourceTimes.map((t,i)=>({t,d:sourceEvents[i]}));
+  function rawFieldRecords(){
+    let raw;
+    if(kmRecordsLab||choice('data')==='source')raw=fieldRecords();
+    else{
+      const random=rng(5847);
+      raw=Array.from({length:24},()=>({t:life(random(),1.6,3800),d:1})).sort((a,b)=>a.t-b.t);
+    }
+    return raw.map((r,i)=>({id:i+1,t:editableFitting?Math.max(1,Math.min(20000,Math.round(r.t))):r.t,d:r.d,enabled:true}));
+  }
+  function effectiveRecords(raw){
+    const cutoff=val('cutoff');
+    return raw.filter(r=>r.enabled).map(r=>({id:r.id,t:Math.min(r.t,cutoff),d:r.d&&r.t<=cutoff?1:0}));
+  }
+  function observed(){return effectiveRecords(editableFitting?editableRows:rawFieldRecords());}
+  function resetFieldEditor(){
+    editableRows=rawFieldRecords();
+    focusedRecord=editableRows[0].id;
+    $('record-editor').innerHTML=`<table class="record-table">
+      <thead><tr><th>Include</th><th>Pump</th><th>Age (h)</th><th>Status</th></tr></thead>
+      <tbody>${editableRows.map(r=>`<tr>
+        <td><input id="enabled-${r.id}" type="checkbox" checked aria-label="Include pump ${r.id}"></td>
+        <td>${kmRecordsLab?r.id:`<button id="focus-${r.id}" type="button" class="record-focus secondary" aria-label="Inspect pump ${r.id}">${r.id}</button>`}</td>
+        <td><input id="age-${r.id}" type="number" min="1" max="20000" step="1" value="${r.t}" aria-label="Recorded age of pump ${r.id}">
+          ${kmRecordsLab?`<span id="infinite-age-${r.id}" hidden aria-label="Infinite age">∞</span>`:''}</td>
+        <td><select id="event-${r.id}" aria-label="Status of pump ${r.id}">
+          <option value="1"${r.d?' selected':''}>Failed</option>
+          <option value="0"${r.d?'':' selected'}>Censored</option>
+          ${kmRecordsLab?'<option value="infinity">Operates indefinitely</option>':''}
+        </select></td>
+      </tr>`).join('')}</tbody></table>`;
+    for(const r of editableRows){
+      const update=()=>{focusedRecord=r.id;render();};
+      $('focus-'+r.id)?.addEventListener('click',update);
+      $('enabled-'+r.id).addEventListener('change',()=>{r.enabled=$('enabled-'+r.id).checked;update();});
+      $('age-'+r.id).addEventListener('input',()=>{
+        const value=val('age-'+r.id);
+        if(!Number.isFinite(value)||value<1||value>20000)return;
+        r.t=value;update();
+      });
+      $('age-'+r.id).addEventListener('change',()=>{
+        const input=$('age-'+r.id),value=Number(input.value);
+        r.t=Number.isFinite(value)?Math.max(1,Math.min(20000,value)):r.t;
+        input.value=r.t;update();
+      });
+      $('event-'+r.id).addEventListener('change',()=>{
+        const status=choice('event-'+r.id);
+        r.d=status==='1'?1:0;
+        if(kmRecordsLab){
+          r.indefinite=status==='infinity';
+          $('age-'+r.id).hidden=r.indefinite;
+          $('infinite-age-'+r.id).hidden=!r.indefinite;
+        }
+        update();
+      });
+    }
+    render();
+  }
+  function km(rows,max){
+    const failureAges=[...new Set(rows.filter(row=>row.d).map(row=>row.t))].sort((a,b)=>a-b);
+    const points=[[0,1]],detail=[];
+    let r=1;
+    for(const t of failureAges){
+      const n=rows.filter(row=>row.t>=t).length;
+      const d=rows.filter(row=>row.t===t&&row.d).length;
+      r*=1-d/n;
+      points.push([t,r]);
+      detail.push({t,n,d,r});
+    }
+    const lastAge=Math.max(0,...rows.map(row=>row.t));
+    points.push([Math.min(max,lastAge),r]);
+    const at=t=>detail.filter(row=>row.t<=t).at(-1)?.r??1;
+    const marks=rows.filter(row=>!row.d&&Number.isFinite(row.t)).map(row=>[row.t,at(row.t)]);
+    return {points,detail,marks,at,lastAge};
+  }
+  function traces(rows,max,age=null){
+    const w=620,h=45+rows.length*19,X=t=>74+t/max*520;
+    let svg=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Observed life records">`;
+    if(age!==null)svg+=`<path d="M${X(age)} 3V${h-28}" stroke="${muted}" stroke-dasharray="4 4"/>`;
+    for(const [i,row] of rows.entries()){
+      const y=14+19*i;
+      const x=X(Math.min(row.t,max));
+      svg+=`<text x="63" y="${y+4}" text-anchor="end" font-size="11">${age===null?'Unit':'Pump'} ${row.id}</text>`;
+      if(row.t===Infinity){
+        svg+=`<path d="M74 ${y}H${x}m-5 -4l5 4 -5 4" stroke="${teal}" fill="none" stroke-width="2"/>`;
+        continue;
+      }
+      svg+=`<path d="M74 ${y}H${x}" stroke="${blue}" stroke-width="2.5"/>`;
+      svg+=row.d?`<circle cx="${x}" cy="${y}" r="3.5" fill="${red}"/>`
+        :`<path d="M${x-4} ${y}h8M${x} ${y-4}v8" stroke="${orange}" stroke-width="2"/>`;
+    }
+    return svg+`<path d="M74 ${h-28}H594" stroke="${muted}"/>
+      <text x="74" y="${h-10}" text-anchor="middle" font-size="11">0</text>
+      <text x="594" y="${h-10}" text-anchor="end" font-size="11">${fmt(max)} h</text></svg>`;
+  }
+  function empirical(){const rows=observed(),max=7000,d=rows.filter(r=>r.d).length,k=km(rows,max);$('results').innerHTML=`<h2>Observed fleet at the selected cutoff</h2>${metrics([['Units',rows.length],['Observed failures',d],['Right censored',rows.length-d],['Observed exposure',fmt(rows.reduce((s,r)=>s+r.t,0),0)+' h']])}<div class="plotrow"><div><h3>Observation histories</h3>${traces(rows,max)}${legend([{color:red,label:'Failure'},{color:orange,label:'Censored (still working)'}])}</div><div><h3>Empirical reliability</h3>${chart([{color:blue,label:'Kaplan–Meier',points:k.points,step:true},{color:orange,label:'Censored ages',points:[],marks:k.marks}],{xmax:max,vertical:val('cutoff'),ylabel:'Estimated reliability R̂(t)'})}</div></div><h3>Risk set at each failure age</h3>${table(['Age (h)','At risk nⱼ','Failed rⱼ','Conditional survival','R̂(t)'],k.detail.map(x=>[fmt(x.t),x.n,x.d,pct(1-x.d/x.n),pct(x.r)]))}<p class="note">The curve stops at the last observation. Censoring marks occur on the current plateau and do not lower it.</p>`;}
+  function renderKaplanMeierLab(){
+    const rows=editableRows.filter(row=>row.enabled).map(row=>({...row,t:row.indefinite?Infinity:row.t}));
+    const results=$('results');
+    if(!rows.length){
+      results.innerHTML='<h2>No pumps included</h2><p>Include a pump to calculate a reliability curve.</p>';
+      return;
+    }
+    const age=Math.max(0,Math.min(20000,val('km-age')));
+    const max=Math.max(7000,1000*Math.ceil(Math.max(age,...rows.filter(row=>Number.isFinite(row.t)).map(row=>row.t+1))/1000));
+    const estimate=km(rows,max);
+    const endValue=estimate.at(max);
+    if(endValue===0&&estimate.lastAge<max)estimate.points.push([max,0]);
+    const censored=row=>!row.d&&Number.isFinite(row.t);
+    const earlyFailures=rows.map(row=>censored(row)?{...row,t:row.t+1,d:1}:row);
+    const indefinite=rows.map(row=>censored(row)?{...row,t:Infinity}:row);
+    const discard=rows.filter(row=>!censored(row));
+    const comparison=[
+      {label:'Fail 1 h after censoring',color:red,dash:true,rows:earlyFailures},
+      {label:'Assume indefinite survival',color:teal,dash:'dotted',rows:indefinite},
+      {label:'Discard censored records',color:muted,dash:true,rows:discard}
+    ];
+    const alternatives=comparison.map(({rows:sample,...style})=>{
+      if(!sample.length)return {...style,points:[],value:'No records'};
+      const result=km(sample,max);
+      return {...style,points:[...result.points,[max,result.at(max)]],step:true,value:pct(result.at(age))};
+    });
+    const reliability=age<=estimate.lastAge||endValue===0?pct(estimate.at(age)):'Beyond follow-up';
+    const mainCurve={color:blue,label:'Kaplan–Meier',points:estimate.points,step:true};
+    const config={xmax:max,vertical:age,ylabel:'Estimated reliability R̂(t)',yFormat:value=>fmt(100*value,0)+'%'};
+    const atRisk=rows.filter(row=>row.t>=age).length;
+    const failed=rows.filter(row=>row.d&&row.t===age).length;
+    results.innerHTML=`<h2>Reliability at ${fmt(age)} h</h2>
+      ${metrics([['At risk just before this age',atRisk],['Fail at this age',failed],['Kaplan–Meier estimate',reliability]])}
+      <div class="plotrow">
+        <div class="plot"><h3>Pump histories</h3>
+          ${traces(rows,max,age)}
+          ${legend([{color:red,label:'Failure (dot)'},{color:orange,label:'Censored (cross)'},{color:teal,label:'Operates indefinitely (arrow)'}])}
+        </div>
+        <div class="plot"><h3>Kaplan–Meier estimate</h3>
+          ${chart([mainCurve,{color:orange,label:'Censored (cross)',points:[],marks:estimate.marks}],config)}
+        </div>
+      </div>
+      <h3>Risk set at each failure age</h3>
+      ${estimate.detail.length
+        ?table(['Age (h)','At risk nⱼ','Failures rⱼ','Survival fraction','R̂(tⱼ)'],
+          estimate.detail.map(row=>[fmt(row.t),row.n,row.d,pct(1-row.d/row.n),pct(row.r)]))
+        :'<p>No failures are recorded for the included pumps.</p>'}
+      <h3 class="km-comparison">Compare treatments of censored records</h3>
+      <p>These rules apply to pumps whose status is still Censored.</p>
+      <div class="plotrow">
+        <div class="plot">${chart([...alternatives,mainCurve],config)}</div>
+        <div class="plot">${table(['Treatment',`R̂ at ${fmt(age)} h`],
+          [...alternatives.map(result=>[result.label,result.value]),['Kaplan–Meier',reliability]])}</div>
+      </div>`;
+  }
+  function setupKaplanMeierLab(){
+    setup(
+      'Explore Kaplan–Meier with individual records',
+      'Start with the ten pumps from the lecture. Edit a recorded age, change a status, or exclude a pump to see the effect on the risk sets and reliability curves.',
+      'At 560 h, predict what changes if pump 3 is excluded or treated as a failure at 340 h.',
+      'At 6000 h, compare the four reliability estimates. Which treatments assign an outcome after censoring?'
+    );
+    $('controls').insertAdjacentHTML('beforeend',`<label class="ctl" for="km-age">Age to inspect (h)
+      <input id="km-age" type="number" min="0" max="20000" step="1" value="6000">
+    </label><div id="record-editor" class="record-editor"></div>
+    <button id="reset-records" type="button" class="secondary">Reset pump records</button>
+    <p class="desc">Choose Operates indefinitely to set the failure age to ∞ and keep the pump at risk at every finite age.</p>`);
+    $('km-age').addEventListener('input',()=>{
+      if($('km-age').validity.valid&&$('km-age').value!=='')renderKaplanMeierLab();
+    });
+    $('km-age').addEventListener('change',()=>{
+      $('km-age').value=Math.max(0,Math.min(20000,Math.round(val('km-age'))));
+      renderKaplanMeierLab();
+    });
+    $('reset-records').addEventListener('click',resetFieldEditor);
+    resetFieldEditor();
+  }
+  function fit(rows,kind){const r=rows.filter(x=>x.d).length,Y=rows.reduce((s,x)=>s+x.t,0);if(!r||!Y)return null;if(kind==='exp'){const rate=r/Y;return {b:1,eta:1/rate,logl:r*Math.log(rate)-rate*Y};}const max=Math.max(...rows.map(x=>x.t)),norm=rows.map(x=>({z:Math.max(x.t/max,1e-12),d:x.d})),s=norm.reduce((a,x)=>a+x.d*Math.log(x.z),0);const score=b=>{const w=norm.map(x=>x.z**b);return r/b+s-r*w.reduce((a,v,i)=>a+v*Math.log(norm[i].z),0)/w.reduce((a,v)=>a+v,0);};let lo=.05,hi=20;for(let i=0;i<80;i++){const mid=(lo+hi)/2;if(score(mid)>0)lo=mid;else hi=mid;}const b=(lo+hi)/2,eta=max*(norm.reduce((a,x)=>a+x.z**b,0)/r)**(1/b),logl=rows.reduce((a,x)=>a+x.d*(Math.log(b)-b*Math.log(eta)+(b-1)*Math.log(Math.max(x.t,1e-12)))-(x.t/eta)**b,0);return {b,eta,logl};}
+  const fittedSurvival=(m,t)=>Math.exp(-((t/m.eta)**m.b));
+  function fittedDensity(m,t){
+    if(!Number.isFinite(m.eta))return 0;
+    if(t===0)return m.b===1?1/m.eta:m.b>1?0:Infinity;
+    const z=t/m.eta;
+    return Math.exp(Math.log(m.b)-Math.log(m.eta)+(m.b-1)*Math.log(z)-z**m.b);
+  }
+  function fittingExplorer(){
+    const rows=observed(),kind=choice('model'),t=val('mission');
+    const focused=rows.find(r=>r.id===focusedRecord);
+    for(const r of editableRows){
+      const button=$('focus-'+r.id);
+      if(button.setAttribute)button.setAttribute('aria-pressed',String(r.id===focusedRecord));
+    }
+    if(!rows.length){
+      $('results').innerHTML='<h2>No included observations</h2><p>Enable a pump record to estimate reliability.</p>';
+      return;
+    }
+    const count=rows.filter(r=>r.d).length,Y=rows.reduce((sum,r)=>sum+r.t,0);
+    const boundary=!count&&kind==='exp';
+    const f=boundary?{b:1,eta:Infinity,logl:0}:fit(rows,kind);
+    const originalRows=effectiveRecords(rawFieldRecords());
+    const original=fit(originalRows,kind),fOnly=fit(rows.filter(r=>r.d),kind);
+    const max=Math.max(7000,t,...rows.map(r=>r.t),...originalRows.map(r=>r.t));
+    const k=km(rows,max);
+    const survivalSeries=[{color:blue,label:'Kaplan–Meier',points:k.points,step:true,marks:k.marks}];
+    if(f)survivalSeries.push({color:teal,label:boundary?'Zero-hazard limit':'Current fitted R(t)',points:curve(x=>fittedSurvival(f,x),max)});
+    if(fOnly)survivalSeries.push({color:orange,label:'Failure-only fit',points:curve(x=>fittedSurvival(fOnly,x),max),dash:true});
+    const changed=original&&f&&(Math.abs(f.b-original.b)>1e-8||Math.abs(f.eta-original.eta)>1e-6);
+    if(changed)survivalSeries.push({color:muted,label:'Original data fit',points:curve(x=>fittedSurvival(original,x),max),dash:'dotted'});
+    const info=[['Included pumps',rows.length],['Observed failures',count],['Right censored',rows.length-count],['Observed exposure',fmt(Y,0)+' h']];
+    if(f)info.push([kind==='exp'?'Hazard per h':'Shape β',kind==='exp'?(boundary?'0':(1/f.eta).toPrecision(4)):fmt(f.b,4)],['Scale η',boundary?'∞':fmt(f.eta,1)+' h'],['R('+t+' h)',pct(fittedSurvival(f,t))]);
+    let evidence;
+    if(!focused)evidence='<p class="note">The selected record is excluded. It contributes no likelihood factor.</p>';
+    else if(!f)evidence='<p class="note">The selected record gives survival evidence. A finite Weibull fit needs observed failures.</p>';
+    else{
+      const value=focused.d?fittedDensity(f,focused.t):fittedSurvival(f,focused.t);
+      evidence=`<div class="note"><strong>Pump ${focused.id}: ${focused.d?'observed failure':'right censored'} at ${fmt(focused.t)} h</strong><br>${focused.d?'Its likelihood factor is the density f(yᵢ) = '+value.toExponential(3)+' per h. This record favors higher density near the red mark.':'Its likelihood factor is R(yᵢ) = '+pct(value)+'. This record favors more probability mass beyond its censoring age.'}</div>`;
+    }
+    let densityChart='<p class="note">Include recorded failures to fit Weibull density.</p>';
+    if(f){
+      const xs=[...new Set([0,1,...curve(x=>x,max,200).map(p=>p[0]),...rows.map(r=>r.t)])].sort((a,b)=>a-b);
+      const densityPoints=m=>xs.filter(x=>x>0||m.b>=1).map(x=>[x,fittedDensity(m,x)]);
+      const points=densityPoints(f),originalPoints=changed?densityPoints(original):[];
+      const maxDensity=Math.max(1e-8,...points.map(p=>p[1]),...originalPoints.map(p=>p[1]));
+      const densities=[{color:teal,label:boundary?'Zero finite-age density (limit)':'Current fitted f(t)',points}];
+      if(changed)densities.push({color:muted,label:'Original data fit',points:originalPoints,dash:'dotted'});
+      densities.push({color:red,label:'Observed failures',points:[],marks:rows.filter(r=>r.d).map(r=>[r.t,fittedDensity(f,r.t)])});
+      const areas=[],arrows=[];
+      if(focused&&!boundary){
+        if(focused.d){
+          arrows.push({x:focused.t,y:fittedDensity(f,focused.t),direction:'up',color:red});
+        }else{
+          const c=focused.t;
+          areas.push({color:muted,points:points.filter(p=>p[0]<=c),opacity:.13},{color:teal,points:points.filter(p=>p[0]>=c),opacity:.25});
+          for(const x of [c*.42,c*.75])arrows.push({x,y:fittedDensity(f,x),direction:'down',color:muted});
+          for(const x of [c+(max-c)*.23,c+(max-c)*.53])arrows.push({x,y:fittedDensity(f,x),direction:'up',color:teal});
+        }
+      }
+      densityChart=chart(densities,{xmax:max,ymax:maxDensity*1.15,ylabel:'Failure density f(t) (per h)',yFormat:y=>y===0?'0':y.toExponential(1),vertical:focused?.t??null,areas,arrows});
+      densityChart+=`<p class="desc">${f.b<1?'For β &lt; 1, the Weibull density diverges at age zero; the plot begins at 1 h. ':''}${focused&&!focused.d?'The green area shows the visible portion of the survival tail, which extends to infinity. ':''}Arrows show the selected record’s preferred change. All included records determine the fitted curve.</p>`;
+    }
+    const warnings=boundary?'All included records are censored. The exponential likelihood approaches its maximum as λ → 0; future lifetime remains undetermined.':(!f?'All included records are censored. Weibull shape and scale cannot be estimated from failure-free records.':kind==='weibull'&&(f.b<=.05001||f.b>=19.9999)?'The Weibull shape reached the numerical fitting bound (0.05–20). This indicates a weakly determined or boundary fit.':'');
+    $('results').innerHTML=`<h2>${kind==='exp'?'Exponential':'Weibull'} fit</h2>${metrics(info)}${warnings?`<p class="note">${warnings}</p>`:''}${evidence}<div class="plotrow"><div><h3>Failure density</h3>${densityChart}</div><div><h3>Reliability</h3>${chart(survivalSeries,{xmax:max,vertical:t})}<p class="desc">Kaplan–Meier ends at the last observation. The fitted distribution can extrapolate beyond it.</p></div></div>${f?`<h3>Fit comparison at ${fmt(t)} h</h3>${table(['Evidence','β','η (h)','R(t)','Log likelihood'],[['All included records',fmt(f.b,4),boundary?'∞':fmt(f.eta,1),pct(fittedSurvival(f,t)),fmt(f.logl,3)],...(fOnly?[['Only included failures',fmt(fOnly.b,4),fmt(fOnly.eta,1),pct(fittedSurvival(fOnly,t)),fmt(fOnly.logl,3)]]:[])])}<p class="desc">Likelihoods for different record sets are not directly comparable for model selection.</p>`:''}`;
+  }
+  function fitting(){if(editableFitting){fittingExplorer();return;}const rows=observed(),kind=choice('model'),f=fit(rows,kind),fOnly=fit(rows.filter(x=>x.d),kind),k=km(rows,7000),t=val('mission'),max=7000;if(!f){$('results').innerHTML='<h2>No observed failures</h2><p>The sample cannot identify a positive hazard or an unrestricted Weibull model. Extend the observation cutoff.</p>';return;}const R=(m,x)=>Math.exp(-((x/m.eta)**m.b));const series=[{color:blue,label:'Kaplan–Meier',points:k.points,step:true},{color:teal,label:'Fit with all evidence',points:curve(x=>R(f,x),max)}];if(fOnly)series.push({color:orange,label:'Failure-only fit',points:curve(x=>R(fOnly,x),max),dash:true});$('results').innerHTML=`<h2>${kind==='exp'?'Exponential':'Weibull'} fitted reliability</h2>${metrics([['Observed failures',rows.filter(x=>x.d).length],['Observed exposure',fmt(rows.reduce((s,r)=>s+r.t,0),0)+' h'],['Shape β',fmt(f.b,4)],['Scale η',fmt(f.eta,1)+' h'],['R('+t+' h) with censoring',pct(R(f,t))]])}${chart(series,{xmax:max,vertical:t})}${table(['Model evidence','β','η (h)','R('+t+' h)','Log likelihood'],[['All observations',fmt(f.b,4),fmt(f.eta,1),pct(R(f,t)),fmt(f.logl,3)],...(fOnly?[['Only failed records',fmt(fOnly.b,4),fmt(fOnly.eta,1),pct(R(fOnly,t)),fmt(fOnly.logl,3)]]:[])])}<p class="note">Likelihood includes f(yᵢ) for a failure and R(yᵢ) for a censored record. The log likelihoods refer to different record sets and should not be compared as a model selection statistic.</p>`;}
+  const logFactorial = [0];
+  function binomCDF(k, n, p) {
+    if (k < 0) return 0;
+    if (k >= n || p <= 0) return 1;
+    if (p >= 1) return 0;
+    if (k >= n*p) return 1 - binomCDF(n-k-1, n, 1-p);
+    for (let i = logFactorial.length; i <= n; i++) {
+      logFactorial.push(logFactorial[i-1] + Math.log(i));
+    }
+    // Sum toward zero from the largest term in this tail.
+    let mass = Math.exp(logFactorial[n] - logFactorial[k] - logFactorial[n-k]
+      + k*Math.log(p) + (n-k)*Math.log1p(-p));
+    let sum = mass;
+    const odds = (1-p)/p;
+    for (let i = k; i > 0 && mass > sum*1e-17; i--) {
+      mass *= i/(n-i+1)*odds;
+      sum += mass;
+    }
+    return Math.min(1, sum);
+  }
+  function binomialBars(n, reliability, inTail) {
+    const left=65, right=598, top=15, base=248;
+    const pitch=(right-left)/(n+1), center=count=>left+(count+.5)*pitch;
+    const y=mass=>base-mass*(base-top);
+    let svg='<svg viewBox="0 0 620 300" role="img" aria-label="Binomial probability by number of survivors. Solid orange bars show the selected tail.">';
+    for(let i=0;i<=4;i++){
+      const mass=i/4;
+      svg+=`<path d="M${left} ${y(mass)}H${right}" stroke="#dbe5ee"/><text x="${left-7}" y="${y(mass)+4}" text-anchor="end" fill="${muted}" font-size="12">${fmt(mass*100,0)}%</text>`;
+    }
+    let coefficient=1;
+    for(let count=0;count<=n;count++){
+      const mass=Math.min(1,coefficient*reliability**count*(1-reliability)**(n-count));
+      svg+=`<rect x="${center(count)-pitch*.39}" y="${y(mass)}" width="${pitch*.78}" height="${base-y(mass)}" fill="${orange}" fill-opacity="${inTail(count)?1:.42}"><title>${count} survivors, ${pct(mass)}</title></rect>`;
+      svg+=`<text x="${center(count)}" y="${base+18}" text-anchor="middle" fill="${muted}" font-size="12">${count}</text>`;
+      coefficient*=(n-count)/(count+1);
+    }
+    return svg+`<path d="M${left} ${top}V${base}H${right}" fill="none" stroke="${muted}"/><text x="332" y="290" text-anchor="middle" fill="${muted}" font-size="13">Pumps working at 250 h</text></svg>`;
+  }
+  function renderTailExplorer() {
+    const n=10, observed=8, confidence=.95, reliability=val('proposed-r')/100;
+    const lower=choice('tail-limit')==='lower';
+    const cutoff=(1-confidence)/2;
+    const [lowerLimit, upperLimit]=exactCI(observed,n,confidence);
+    const limit=lower?lowerLimit:upperLimit;
+    const tailAt=lower?r=>1-binomCDF(observed-1,n,r):r=>binomCDF(observed,n,r);
+    const tail=tailAt(reliability);
+    const rare=tail<cutoff;
+    const inTail=lower?k=>k>=observed:k=>k<=observed;
+    const countRule=lower?'8 or more':'8 or fewer';
+    const tailLabel=lower?'Upper tail, P(X ≥ 8)':'Lower tail, P(X ≤ 8)';
+    $('proposed-r-out').textContent=pct(reliability);
+    $('tail-probability-label').textContent=tailLabel;
+    $('tail-probability').textContent=tail>0&&tail<.00001?'<0.001%':(tail*100).toFixed(3)+'%';
+    $('tail-limit-label').textContent=(lower?'Lower':'Upper')+' limit of the 95% interval';
+    $('tail-limit-value').textContent=(limit*100).toFixed(2)+'%';
+    $('tail-decision').textContent=rare
+      ? 'Below 2.5%. Seeing '+countRule+' survivors is too rare. Exclude this proposed reliability.'
+      : 'At least 2.5%. Seeing '+countRule+' survivors meets the cutoff at this proposed reliability.';
+    $('tail-distribution').innerHTML=binomialBars(n,reliability,inTail);
+    const limitPct=100*limit;
+    const rareRange=lower?[[0,1],[limitPct,1]]:[[limitPct,1],[100,1]];
+    $('tail-progression').innerHTML=chart([
+      {color:blue,label:tailLabel,points:curve(r=>tailAt(r/100),100)},
+      {color:teal,label:'2.5% cutoff',points:[[0,cutoff],[100,cutoff]],marks:[[limitPct,cutoff]],dash:true},
+      {color:rare?red:blue,label:rare?'Selected proposal is too rare':'Selected proposal meets cutoff',
+        points:[],marks:[[100*reliability,tail]]}
+    ],{xmax:100,vertical:limitPct,areas:[{color:red,points:rareRange,opacity:.13}],
+      xlabel:'Proposed reliability R₀ (%)',ylabel:tailLabel,yFormat:p=>fmt(100*p,0)+'%'});
+    $('tail-note').textContent=lower
+      ? 'The red region to the left of the lower limit is excluded. The chance of eight or more survivors is below 2.5%.'
+      : 'The red region to the right of the upper limit is excluded. The chance of eight or fewer survivors is below 2.5%.';
+  }
+  function setupTailExplorer() {
+    const panel=$('tail-explorer');
+    panel.innerHTML=`
+      <h2 id="tail-heading">Test a proposed reliability</h2>
+      <p>At 250 h, just after the second failure, eight of ten pumps are still working. The selected tail starts or ends at eight. For a two-sided 95% interval, the rarity cutoff is 2.5% per tail.</p>
+      <div class="tail-controls">
+        <label class="ctl" for="tail-limit">Confidence limit
+          <select id="tail-limit"><option value="lower">Lower limit — eight or more survive</option><option value="upper">Upper limit — eight or fewer survive</option></select>
+        </label>
+        <label class="ctl" for="proposed-r"><span>Proposed reliability R₀ <output id="proposed-r-out" for="proposed-r"></output></span>
+          <input id="proposed-r" type="range" min="0" max="100" step=".1" value="70">
+        </label>
+      </div>
+      <div class="tail-results" aria-live="polite">
+        <div class="metrics">
+          <div class="metric"><span id="tail-probability-label"></span><strong id="tail-probability"></strong></div>
+          <div class="metric"><span id="tail-limit-label"></span><strong id="tail-limit-value"></strong></div>
+        </div>
+        <p id="tail-decision" class="note"></p>
+      </div>
+      <div class="plotrow tail-plots">
+        <div class="plot"><h3>Binomial distribution at the proposed reliability</h3><div id="tail-distribution"></div>
+          <p class="desc">Add the solid orange bars to get the height of the selected point on the tail curve.</p></div>
+        <div class="plot"><h3>Tail probability as reliability changes</h3><div id="tail-progression"></div>
+          <p id="tail-note" class="desc"></p></div>
+      </div>`;
+    $('tail-limit').addEventListener('change',renderTailExplorer);
+    $('proposed-r').addEventListener('input',renderTailExplorer);
+    renderTailExplorer();
+    panel.hidden=false;
+  }
+  function exactCI(x,n,confidence){const alpha=(1-confidence)/2;const search=(k,target)=>{let lo=0,hi=1;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(binomCDF(k,n,m)>target)lo=m;else hi=m;}return (lo+hi)/2;};return [x===0?0:search(x-1,1-alpha),x===n?1:search(x,alpha)];}
+  const roundedFailures = (n, fraction) => Math.round(n*fraction/100);
+  let updateIntervalPlot;
+  function setupIntervalPlot() {
+    const widthColors = ['#1d4e8a', '#78a8d2', '#f6f0e8', '#e68656', '#a51d33'];
+    const widthMax = 80;
+    const sampleTicks = [10, 20, 50, 100, 200, 500];
+    const confidenceTicks = [80, 85, 90, 95, 99];
+    const sampleSizes = Array.from({length:50}, (_, i) => (i+1)*10);
+    const levels = Array.from({length:20}, (_, i) => 80+i);
+    const colorStops = widthColors.map(color => color.match(/[\da-f]{2}/g).map(channel => parseInt(channel,16)));
+    function widthColor(width) {
+      const stop = Math.min(width/widthMax, 1)*(colorStops.length-1);
+      const index = Math.min(Math.floor(stop), colorStops.length-2);
+      const rgb = colorStops[index].map((start, channel) =>
+        Math.round(start + (stop-index)*(colorStops[index+1][channel]-start)));
+      return `rgb(${rgb.join(',')})`;
+    }
+    const results = $('results');
+    results.removeAttribute('aria-live');
+    results.innerHTML = `
+      <div id="width-interval" aria-live="polite">
+        <h2>Reliability at 250 h</h2>
+        <div id="width-metrics"></div>
+        <p class="desc" id="width-rounding"></p>
+      </div>
+      <section class="interval-surface" aria-labelledby="surface-title">
+        <div class="surface-header">
+          <h3 id="surface-title">Confidence interval width</h3>
+          <div class="surface-mode" role="group" aria-label="Plot view">
+            <button id="width-2d" type="button" aria-pressed="true">2D heat map</button>
+            <button id="width-3d" type="button" aria-pressed="false">3D surface</button>
+          </div>
+        </div>
+        <p class="desc">Changing the observed failure fraction recalculates the entire plot.</p>
+        <svg class="width-map" id="width-map" viewBox="0 0 620 294" role="img"
+          aria-labelledby="surface-title" aria-describedby="width-color-label surface-reading"></svg>
+        <div id="surface-panel" hidden>
+          <div class="surface-header">
+            <p class="desc" id="surface-help">Drag or use the arrow keys to rotate.</p>
+            <button class="secondary" id="surface-reset" type="button">Reset view</button>
+          </div>
+          <div class="surface-axes" aria-label="Axes">
+            <span class="desc">Width (percentage points)</span>
+            <span style="color:${blue}">Pumps observed (log scale)</span>
+            <span class="teal">Confidence level</span>
+          </div>
+          <svg class="surface-view" id="surface-view" viewBox="80 0 480 350" tabindex="0"
+            role="img" aria-labelledby="surface-title" aria-describedby="surface-help width-color-label surface-reading"></svg>
+        </div>
+        <div class="width-color-key">
+          <div id="width-color-label">Interval width (percentage points)</div>
+          <div class="width-color-bar" style="background:linear-gradient(to right,${widthColors.join(',')})" aria-hidden="true"></div>
+          <div class="width-color-ticks" aria-hidden="true"><span>0</span><span>20</span><span>40</span><span>60</span><span>${widthMax}</span></div>
+          <div class="width-color-ends"><span>Narrower</span><span>Wider</span></div>
+        </div>
+        <p class="surface-reading" id="surface-reading" aria-live="polite"></p>
+      </section>
+      <div id="width-strip"></div>`;
+    const svg = $('surface-view');
+    const map = $('width-map');
+    const mapButton = $('width-2d');
+    const surfaceButton = $('width-3d');
+    const asX = n => 2*Math.log(n/10)/Math.log(50) - 1;
+    const asY = level => 1.5*(level-80)/19 - .75;
+    const asZ = width => width/80;
+    const defaultAzimuth = -.72;
+    const defaultElevation = .45;
+    let azimuth = defaultAzimuth, elevation = defaultElevation;
+    let pointer = null, frame = 0, plotFraction, widths, selection;
+    let showSurface = false, mapDirty = true;
+
+    function drawMap() {
+      const left = 93, right = 581, top = 20, bottom = 226;
+      const x = n => left+(right-left)*(asX(n)+1)/2;
+      const y = level => bottom-(bottom-top)*(level-80)/19;
+      if (mapDirty) {
+        const xs = [left, ...sampleSizes.slice(1).map((n,j) => (x(n)+x(sampleSizes[j]))/2), right];
+        const ys = [bottom, ...levels.slice(1).map(level => y(level-.5)), top];
+        const cells = widths.map((row,i) => row.map((width,j) =>
+          `<rect x="${xs[j]}" y="${ys[i+1]}" width="${xs[j+1]-xs[j]}" height="${ys[i]-ys[i+1]}" fill="${widthColor(width)}"/>`
+        ).join('')).join('');
+        const gridLines = sampleTicks.map(n => `M${x(n)} ${top}V${bottom}`)
+          .concat(confidenceTicks.map(level => `M${left} ${y(level)}H${right}`)).join(' ');
+        map.innerHTML = `<g id="width-map-cells" shape-rendering="crispEdges">${cells}</g>
+          <path d="${gridLines}" stroke="#173a6d" stroke-opacity=".24" fill="none"/>
+          <rect x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" stroke="${muted}" fill="none"/>
+          <g fill="${muted}" text-anchor="middle" font-size="20">
+            ${sampleTicks.map(n => `<text x="${x(n)}" y="252">${n}</text>`).join('')}
+            <text x="${(left+right)/2}" y="282">Pumps observed (log scale)</text>
+            <text transform="translate(22 ${(top+bottom)/2}) rotate(-90)">Confidence level</text>
+          </g>
+          <g fill="${muted}" text-anchor="end" font-size="20">
+            ${confidenceTicks.map(level => `<text x="${left-9}" y="${y(level)+7}">${level}%</text>`).join('')}
+          </g>
+          <circle id="width-map-point" r="7" fill="#172d48" stroke="#fff" stroke-width="2.6"><title></title></circle>`;
+        mapDirty = false;
+      }
+      const marker = $('width-map-point');
+      marker.setAttribute('cx', x(selection.n));
+      marker.setAttribute('cy', y(selection.level));
+      marker.dataset.selection = `${selection.n},${selection.level},${selection.width}`;
+      marker.querySelector('title').textContent = $('surface-reading').textContent;
+    }
+
+    function drawSurface() {
+      const cosA = Math.cos(azimuth), sinA = Math.sin(azimuth);
+      const cosE = Math.cos(elevation), sinE = Math.sin(elevation);
+      function project([x, y, z]) {
+        const depth = sinA*x + cosA*y;
+        return {x:320 + 154*(cosA*x-sinA*y), y:173 + 116*(sinE*depth-cosE*(z-.625)),
+                depth:cosE*depth + sinE*z};
+      }
+      const xy = p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+      const poly = points => points.map(xy).join(' ');
+      const segment = (a, b) => `M${xy(project(a))}L${xy(project(b))}`;
+      const floor = [[-1,-.75,0], [1,-.75,0], [1,.75,0], [-1,.75,0]];
+      const rendered = widths.map((row,i) =>
+        row.map((width,j) => project([asX(sampleSizes[j]),asY(levels[i]),asZ(width)])));
+      const faces = [];
+      for (let i = 1; i < widths.length; i++) {
+        for (let j = 1; j < widths[i].length; j++) {
+          const vertices = [rendered[i-1][j-1], rendered[i][j-1], rendered[i][j], rendered[i-1][j]];
+          const depth = vertices.reduce((sum, p) => sum + p.depth, 0);
+          const width = (widths[i-1][j-1]+widths[i][j-1]+widths[i][j]+widths[i-1][j])/4;
+          faces.push({vertices, depth, width});
+        }
+      }
+      faces.sort((a,b) => a.depth-b.depth);
+      const floorGrid = sampleTicks.map(n => segment([asX(n),-.75,0], [asX(n),.75,0]))
+        .concat(confidenceTicks.map(c => segment([-1,asY(c),0], [1,asY(c),0]))).join(' ');
+      const frontX = sinA >= 0 ? 1 : -1;
+      const frontY = cosA >= 0 ? .75 : -.75;
+      const left = floor.reduce((a,b) => project(a).x < project(b).x ? a : b);
+      const [leftX, leftY] = left;
+      const sampleAxis = segment([-1,frontY,0], [1,frontY,0]);
+      const confidenceAxis = segment([frontX,-.75,0], [frontX,.75,0]);
+      const widthAxis = segment(left, [leftX,leftY,asZ(widthMax)]);
+      function label(point, text, color, dx, dy) {
+        const p = project(point);
+        return `<text x="${p.x+dx}" y="${p.y+dy}" text-anchor="middle" fill="${color}" font-size="17">${text}</text>`;
+      }
+      const axes = [
+        {path:sampleAxis, color:blue, ticks:sampleTicks, pos:n=>[asX(n),frontY,0],
+         tick:n=>n, outward:[-sinA*Math.sign(frontY), sinE*Math.abs(cosA)]},
+        {path:confidenceAxis, color:teal, ticks:confidenceTicks, pos:c=>[frontX,asY(c),0],
+         tick:c=>c+'%', outward:[cosA*frontX, sinE*Math.abs(sinA)]},
+        {path:widthAxis, color:muted, ticks:[20,40,60,widthMax], pos:w=>[leftX,leftY,asZ(w)],
+         tick:w=>w, outward:[-1,0], minSpan:65},
+      ];
+      const axisLabels = axes.map(({path,color,ticks,pos,tick,outward:[x,y],minSpan=110}) => {
+        const first = project(pos(ticks[0])), last = project(pos(ticks.at(-1)));
+        const visible = Math.hypot(last.x-first.x,last.y-first.y) < minSpan ? [ticks[0],ticks.at(-1)] : ticks;
+        const labels = visible.map(value => label(pos(value), tick(value), color, 25*x, 5+24*y)).join('');
+        return `<path d="${path}" stroke="${color}" stroke-width="1.7" fill="none"/>${labels}`;
+      }).join('');
+      const point = [asX(selection.n), asY(selection.level), asZ(selection.width)];
+      const dot = project(point);
+      svg.innerHTML = `<polygon points="${poly(floor.map(project))}" fill="#f2f6fb" stroke="#c4d0dc"/>
+        <path d="${floorGrid}" fill="none" stroke="#d5e0ec"/>
+        <g stroke="#173a6d" stroke-opacity=".28" stroke-width=".55" stroke-linejoin="round">
+        ${faces.map(({vertices,width}) => `<polygon points="${poly(vertices)}" fill="${widthColor(width)}"/>`).join('')}</g>
+        ${axisLabels}
+        <path d="${segment([point[0],point[1],0], point)}" stroke="#172d48" stroke-width="1.8" stroke-dasharray="4 4"/>
+        <circle cx="${dot.x}" cy="${dot.y}" r="7" fill="#172d48" stroke="#fff" stroke-width="2.6" data-selection="${selection.n},${selection.level},${selection.width}">
+          <title>${$('surface-reading').textContent}</title></circle>`;
+    }
+    function scheduleDraw() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (showSurface) drawSurface();
+        else drawMap();
+      });
+    }
+    function switchView(surface) {
+      showSurface = surface;
+      map.toggleAttribute('hidden', surface);
+      $('surface-panel').hidden = !surface;
+      mapButton.setAttribute('aria-pressed', String(!surface));
+      surfaceButton.setAttribute('aria-pressed', String(surface));
+      scheduleDraw();
+    }
+    mapButton.addEventListener('click', () => switchView(false));
+    surfaceButton.addEventListener('click', () => switchView(true));
+    function rotate(horizontal, vertical) {
+      azimuth += horizontal;
+      elevation = Math.max(.28, Math.min(1.23, elevation + vertical));
+      scheduleDraw();
+    }
+    svg.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      pointer = {x:event.clientX, y:event.clientY};
+      svg.setPointerCapture(event.pointerId);
+    });
+    svg.addEventListener('pointermove', event => {
+      if (!pointer || !svg.hasPointerCapture(event.pointerId)) return;
+      rotate((event.clientX-pointer.x)*.012, (event.clientY-pointer.y)*.009);
+      pointer = {x:event.clientX, y:event.clientY};
+    });
+    svg.addEventListener('lostpointercapture', () => { pointer = null; });
+    svg.addEventListener('keydown', event => {
+      const directions = {ArrowLeft:[-.14,0], ArrowRight:[.14,0], ArrowUp:[0,-.12], ArrowDown:[0,.12]};
+      const direction = directions[event.key];
+      if (!Array.isArray(direction)) return;
+      event.preventDefault();
+      rotate(...direction);
+    });
+    $('surface-reset').addEventListener('click', () => {
+      azimuth = defaultAzimuth;
+      elevation = defaultElevation;
+      scheduleDraw();
+    });
+    return (n, level, fraction, width) => {
+      if (plotFraction !== fraction) {
+        plotFraction = fraction;
+        widths = levels.map(confidence => sampleSizes.map(count => {
+          const [lower,upper] = exactCI(count-roundedFailures(count,fraction),count,confidence/100);
+          return 100*(upper-lower);
+        }));
+        mapDirty = true;
+      }
+      selection = {n, level, width};
+      $('surface-reading').textContent = `${n} pumps · ${level}% confidence · ${fraction}% selected failure fraction · ${fmt(width,2)} percentage points wide`;
+      scheduleDraw();
+    };
+  }
+  function confidence() {
+    const n=val('n');
+    const failureInput=$('failures');
+    if(!intervalWidthsLab)failureInput.max=n;
+    const failureSelection=val('failures');
+    const failures=intervalWidthsLab?roundedFailures(n,failureSelection):failureSelection;
+    $('failures-out').textContent=intervalWidthsLab?`${failureSelection}%`:String(failures);
+    if(intervalWidthsLab)failureInput.setAttribute('aria-valuetext',`${failureSelection}%`);
+    const survivors=n-failures;
+    const level=val('conf');
+    const [lower,upper]=exactCI(survivors,n,level/100);
+    const summary=[
+      ['Survived',`${survivors}/${n}`],
+      ['Estimate',pct(survivors/n)],
+      [`${level}% exact interval`,`${pct(lower)} – ${pct(upper)}`]
+    ];
+    if(intervalWidthsLab){
+      const width=100*(upper-lower);
+      summary.push(['Interval width',fmt(width,2)+' pp']);
+      $('width-rounding').textContent=failures*100!==failureSelection*n
+        ? `At this sample size, ${failureSelection}% rounds to ${failures} ${failures===1?'failure':'failures'} (${fmt(100*failures/n,1)}% of ${n} pumps).`
+        : '';
+      $('width-metrics').innerHTML=metrics(summary);
+      $('width-strip').innerHTML=confidenceIntervalPlot(survivors/n,lower,upper,level);
+      updateIntervalPlot(n,level,failureSelection,width);
+      return;
+    }
+
+    const target=val('target')/100;
+    const verdict=lower>=target
+      ? 'The entire interval meets the target.'
+      : upper<target
+        ? 'The entire interval is below the target.'
+        : 'The interval includes values on both sides of the target.';
+
+    $('results').innerHTML=`<h2>Reliability at the mission age</h2>
+      ${metrics([...summary,['Target',pct(target)]])}
+      <p class="note">${verdict}</p>
+      <section class="grouped-fit">${groupedFit(val('rate'),'h3')}</section>`;
+  }
+  const specifiedRateCutoffs=[354,688];
+  const specifiedRateCounts=[18,10,7];
+  const goodnessOfFitCutoffs=[350,700];
+  const goodnessOfFitAges=[
+    12,25,39,54,68,
+    92,110,136,154,183,
+    218,246,294,360,370,
+    390,405,440,484,521,
+    578,608,634,672,730,
+    815,942,1082,1320,1670
+  ];
+  const goodnessOfFitSamples=10000;
+  const exponentialCDF=(rate,age)=>-Math.expm1(-rate*age);
+
+  function expectedFailureCounts(rate, total, [first,second]) {
+    return [
+      total*exponentialCDF(rate,first),
+      total*Math.exp(-rate*first)*exponentialCDF(rate,second-first),
+      total*Math.exp(-rate*second)
+    ];
+  }
+
+  function pearsonChiSquare(observed, expected) {
+    return observed.reduce((sum,count,i)=>{
+      const e=expected[i];
+      return sum+(count===0?e:(count-e)**2/e);
+    },0);
+  }
+
+  function groupedFailureChart(observed, expected, [first,second], expectedLabel) {
+    const failureBins=[`0–${first}`,`${first}–${second}`,`>${second}`];
+    const largest=Math.max(...observed,...expected);
+    const tickStep=Math.max(10,Math.ceil(largest/40)*10);
+    const scale=tickStep*Math.ceil(largest/tickStep);
+    const Y=count=>182-count/scale*145;
+    const ticks=Array.from({length:scale/tickStep+1},(_,i)=>i*tickStep).map(count=>`
+      <path d="M55 ${Y(count)}H585" stroke="#dbe5ee"/>
+      <text x="48" y="${Y(count)+4}" text-anchor="end" fill="${muted}" font-size="12">${count}</text>`
+    ).join('');
+    const bars=observed.map((count,i)=>{
+      const x=110+175*i;
+      return `<rect x="${x}" y="${Y(count)}" width="38" height="${182-Y(count)}" fill="${blue}"/>
+        <rect x="${x+40}" y="${Y(expected[i])}" width="38" height="${182-Y(expected[i])}" fill="${orange}"/>
+        <text x="${x+19}" y="${Y(count)-4}" font-size="12" text-anchor="middle">${count}</text>
+        <text x="${x+59}" y="${Y(expected[i])-4}" font-size="12" text-anchor="middle">${fmt(expected[i],2)}</text>
+        <text x="${x+38}" y="202" text-anchor="middle" font-size="13">${failureBins[i]} h</text>`;
+    }).join('');
+
+    return `<svg viewBox="0 0 620 222" role="img" aria-label="Observed and expected failure counts">
+          ${ticks}
+          ${bars}
+          <path d="M55 26V182H585" stroke="${muted}" fill="none"/>
+          <text transform="translate(19 110) rotate(-90)" text-anchor="middle" font-size="13">Failure count</text>
+        </svg>
+        ${legend([{color:blue,label:'Observed'},{color:orange,label:expectedLabel}])}`;
+  }
+
+  function groupedFit(rate, heading) {
+    const total=specifiedRateCounts.reduce((sum,count)=>sum+count,0);
+    const expected=expectedFailureCounts(rate,total,specifiedRateCutoffs);
+    const chi=pearsonChiSquare(specifiedRateCounts,expected);
+    const p=Math.exp(-chi/2);
+    const valid=expected.every(count=>count>=5);
+    const fitNote=valid
+      ? (p<.05?'Reject this model at 5% significance.':'The grouped discrepancy does not justify rejection at 5%.')
+      : 'At least one expected count is under 5. Pool bins before using the reference test.';
+    return `<${heading}>Goodness of fit for 35 lifetimes</${heading}>
+        ${groupedFailureChart(specifiedRateCounts,expected,specifiedRateCutoffs,'Expected under specified rate')}
+        ${metrics([['χ² statistic',fmt(chi,3)],['p-value (2 df)',valid?fmt(p,3):'Pool bins']])}
+        <p class="desc">The rate is specified independently. ${fitNote}</p>`;
+  }
+
+  function failureBin(age, [first,second]) {
+    return age<=first?0:age<=second?1:2;
+  }
+
+  function fittedExponentialTest(lifetimes, cutoffs) {
+    const counts=[0,0,0];
+    let exposure=0;
+    for(const age of lifetimes){
+      exposure+=age;
+      counts[failureBin(age,cutoffs)]++;
+    }
+    const rate=lifetimes.length/exposure;
+    const expected=expectedFailureCounts(rate,lifetimes.length,cutoffs);
+    return {rate,exposure,counts,expected,statistic:pearsonChiSquare(counts,expected)};
+  }
+
+  function exponentialFitPValue(fit, sampleSize, cutoffs) {
+    const random=rng(5847);
+    const sample=new Array(sampleSize);
+    let exceedances=0;
+    for(let i=0;i<goodnessOfFitSamples;i++){
+      for(let j=0;j<sampleSize;j++)sample[j]=-Math.log(random())/fit.rate;
+      const simulated=fittedExponentialTest(sample,cutoffs);
+      if(simulated.statistic>=fit.statistic)exceedances++;
+    }
+    return (1+exceedances)/(1+goodnessOfFitSamples);
+  }
+
+  function renderGoodnessOfFit() {
+    const ageInputs=[...$('failure-ages').querySelectorAll('input')];
+    if(ageInputs.some(input=>!input.validity.valid)){
+      $('results').innerHTML='<h2>Check the failure ages</h2><p>Enter an age from 1 to 20,000 hours for each unit.</p>';
+      return;
+    }
+    const ages=ageInputs.map(input=>input.valueAsNumber);
+    const fit=fittedExponentialTest(ages,goodnessOfFitCutoffs);
+    const p=exponentialFitPValue(fit,ages.length,goodnessOfFitCutoffs);
+    const decision=p<=.05?'Reject the exponential model at 5% significance.'
+      :'The data give insufficient evidence to reject the exponential model at 5% significance.';
+    const fittedCDF=age=>exponentialCDF(fit.rate,age);
+    const xmax=Math.max(1700,100*Math.ceil(Math.max(...ages)/100));
+    $('results').innerHTML=`<h2>Goodness of fit for ${ages.length} lifetimes</h2>
+      ${metrics([
+        ['Total operating hours',fmt(fit.exposure)],
+        ['Fitted failure rate',`${Number(fit.rate.toPrecision(4))} per h`],
+        ['χ² statistic',fmt(fit.statistic,3)],
+        ['Monte Carlo p-value',p.toFixed(4)]
+      ])}
+      <div class="plotrow tail-plots">
+        <div class="plot"><h3>Fitted exponential curve</h3>
+          ${chart([{color:orange,points:curve(fittedCDF,xmax),marks:goodnessOfFitCutoffs.map(age=>[age,fittedCDF(age)])}],
+            {xmax,xTicks:xmax<=3000?[0,...goodnessOfFitCutoffs,xmax]:null,ylabel:'Fitted F(t)',yFormat:p=>fmt(100*p,0)+'%'})}
+        </div>
+        <div class="plot"><h3>Observed and expected failures</h3>
+          ${groupedFailureChart(fit.counts,fit.expected,goodnessOfFitCutoffs,'Expected under fitted model')}
+        </div>
+      </div>
+      <p class="desc">The lecture example uses 350 h intervals and pools failures above 700 h. For the original fit, splitting that last bin at 1,050 h would give two bins with fewer than five expected failures each.</p>
+      <p class="note">${decision}</p>
+      <p class="desc">The p-value uses 10,000 samples from the fitted model. For each sample, fit the rate from its individual ages and then recompute χ² in the same three bins.</p>`;
+  }
+
+  function setupGoodnessOfFitLab() {
+    setup(
+      'Fit and check an exponential model',
+      'Start with the 30 individual failure ages from the lecture. Fit the rate from the total operating hours, then count failures in the three age groups.',
+      'Change 1,670 h to 900 h. Predict what happens to the fitted rate and the observed counts.',
+      'Both 1,670 h and 900 h are in the last bin. Why do the expected counts change when the observed counts stay the same?'
+    );
+    $('controls').insertAdjacentHTML('beforeend',`
+      <h3 id="failure-ages-heading">Failure ages (h)</h3>
+      <div id="failure-ages" role="group" aria-labelledby="failure-ages-heading">
+        ${goodnessOfFitAges.map((age,i)=>`<input type="number" min="1" max="20000" step="any" required
+          value="${age}" aria-label="Failure age for unit ${i+1} in hours">`).join('')}
+      </div>`);
+    $('failure-ages').addEventListener('input',renderGoodnessOfFit);
+    button('reset-failure-ages','Reset failure ages',()=>{
+      $('failure-ages').querySelectorAll('input').forEach((input,i)=>{
+        input.value=goodnessOfFitAges[i];
+      });
+      renderGoodnessOfFit();
+    });
+    renderGoodnessOfFit();
+  }
+  function confidenceIntervalPlot(estimate, lower, upper, level, target) {
+    const axisStart=target===undefined?0:Math.min(.8,Math.floor(lower*10)/10);
+    const position=p=>45+530*(p-axisStart)/(1-axisStart);
+    const left=position(lower), right=position(upper);
+    const ticks=Array.from({length:5},(_,i)=>axisStart+(1-axisStart)*i/4);
+    return `<svg viewBox="0 0 620 136" role="img" aria-label="Confidence interval from ${(100*lower).toFixed(2)}% to ${(100*upper).toFixed(2)}%">
+      <path d="M45 94H575" stroke="${muted}"/>
+      ${ticks.map(p=>`<path d="M${position(p)} 94v5" stroke="${muted}"/><text x="${position(p)}" y="117" text-anchor="middle" fill="${muted}" font-size="14">${fmt(p*100,1)}%</text>`).join('')}
+      ${target===undefined?'':`<path d="M${position(target)} 16V94" stroke="${orange}" stroke-width="2.5" stroke-dasharray="5 4"/>`}
+      <path d="M${left} 49H${right} M${left} 41v16 M${right} 41v16" stroke="${teal}" stroke-width="3" fill="none"/>
+      <circle cx="${position(estimate)}" cy="49" r="6" fill="${blue}" stroke="white" stroke-width="1.5"/>
+    </svg>`+legend([
+      {color:teal,label:`Exact ${level}% interval`},
+      {color:blue,label:'Observed reliability (dot)'},
+      ...(target===undefined?[]:[{color:orange,label:`${pct(target)} reliability target`,dash:true}])
+    ]);
+  }
+  function renderTargetLab() {
+    const n=val('target-n');
+    const failuresInput=$('target-failures');
+    const failures=Math.min(n,Number(failuresInput.value));
+    failuresInput.max=n;
+    failuresInput.value=failures;
+    $('target-n-out').textContent=n;
+    $('target-failures-out').textContent=failures;
+
+    const target=.95, confidence=.95;
+    const survivors=n-failures, estimate=survivors/n;
+    const [lower,upper]=exactCI(survivors,n,confidence);
+    const tail=1-binomCDF(survivors-1,n,target);
+    const percent=p=>`${(100*p).toFixed(2)}%`;
+    const verdict=lower>=target
+      ? 'The lower confidence limit meets the 95% reliability target.'
+      : upper<target
+        ? 'The entire confidence interval lies below the 95% reliability target.'
+        : 'The lower confidence limit falls below 95%. The test does not establish that the reliability target is met.';
+    $('results').innerHTML=`<h2>Does the evidence support the target?</h2>
+      ${metrics([
+        ['Engines working at 1000 h',`${survivors}/${n}`],
+        ['Observed reliability',percent(estimate)],
+        ['Lower limit',percent(lower)],
+        ['Upper limit',percent(upper)]
+      ])}
+      <p class="note">${verdict}</p>
+      <h3 style="margin-top:16px">Two-sided 95% confidence interval</h3>
+      ${confidenceIntervalPlot(estimate,lower,upper,100*confidence,target)}
+      <p>If true reliability were 95%, the chance of seeing at least ${survivors} of ${n} engines survive would be <strong>${percent(tail)}</strong>. Compare that probability with the <strong>2.5%</strong> upper-tail cutoff used to find the lower confidence limit.</p>`;
+  }
+  function setupTargetLab() {
+    setup(
+      'Does the engine test meet the reliability target?',
+      'The specification requires 95% reliability at 1000 h. Start with 50 independent engines, of which 49 survive. Use the lower limit of the exact two-sided 95% confidence interval to assess the evidence.',
+      'Set failures to zero. Predict whether 50 engines give enough evidence that reliability reaches 95%.',
+      'With zero failures, find the smallest number of engines that supports the target. What changes if one engine fails?'
+    );
+    range('target-n','Engines tested',1,200,50,1,'',renderTargetLab);
+    range('target-failures','Observed failures',0,50,1,1,'',renderTargetLab);
+    button('reset-engine-test','Reset to 49 of 50',()=>{
+      $('target-n').value=50;
+      $('target-failures').value=1;
+      renderTargetLab();
+    });
+    renderTargetLab();
+  }
+  function render(){({10:valve,11:states,12:simulation,13:kmRecordsLab?renderKaplanMeierLab:empirical,14:fitting,15:confidence}[day])();}
+  if(day===10){
+    setup('Can we trade off reliability for safety?','Compare one valve, two independent identical valves in series, and two in parallel. Reliability means both commands succeed. For overpressure protection, unsafe failure means the relief path is blocked on demand. Assume any available path has adequate capacity and safe discharge.','Predict how increasing the probability of fail open at a fixed g changes each arrangement.','Which arrangement gives the best reliability and which gives the lowest unsafe failure probability? Can we achieve both objectives at once?');
+    range('healthy','Healthy probability g',0,100,85,1,'%');
+    range('qfc','Fail closed probability qFC',0,15,5,.5,'%');
+    $('controls').insertAdjacentHTML('beforeend','<div class="ctl"><span>Fail open qFO = 1 − g − qFC<output id="qfo-value"></output></span></div>');
+    select('tradeoff-axes','Plot axes',[['safety','Rₛ vs. safety (1 − Pᵤ)'],['unsafe','Unsafe failure Pᵤ vs. Rₛ']]);
+    select('tradeoff-reference','Comparison curves',[['show','g = 70%, 80%, 90% and selected'],['hide','Selected g only']]);
+    select('tradeoff-scale','Axis range',[['focused','Fit displayed curves'],['full','Full probability range']]);
+    button('fc-design','FC-biased design (14% FC, 1% FO)',()=>valvePreset(14,1));
+    button('fo-design','FO-biased design (1% FC, 14% FO)',()=>valvePreset(1,14));
+    button('example-design','Reset to example (5% FC, 10% FO)',()=>valvePreset(5,10));
+    button('ideal-design','Ideal valves (g = 100%)',()=>valvePreset(0,0));
+    window.addEventListener('resize',render);
+    render();
+  }
+  if(day===11){
+    setup(
+      'State probabilities and system reliability',
+      'Ten-minute activity. A two-pump system needs one operating pump. Compare active load sharing and standby at constant hazards, with no repair. In this active load-sharing example, the pumps have identical constant hazards λ and λ⁺ for shared and full load. In general, each pump can have different hazard functions depending on duty and operating age.',
+      '3 min: in active load sharing at 40 h, start with the default hazards and vary λ and λ⁺, including zero. Observe state 1 and the system reliability. 4 min: switch to standby, change the transfer failure probability from 0% to 20%, and observe the new transition and system reliability.',
+      '3 min: compare the two systems with a classmate. Explain the effects of load and transfer failure. Then answer the knowledge check on slide 35.'
+    );
+    select('kind','System configuration',[['active','Active load sharing'],['standby','Standby']]);
+    range('rate','Shared load / A running hazard (per h)',0,.05,.01,.001);
+    range('full','Full load / B running hazard (per h)',0,.1,.04,.001);
+    range('wait','Standby hazard λ⁻ (per h)',0,.03,.002,.001);
+    range('switch','Transfer failure probability',0,50,5,1,'%');
+    range('age','Mission age',0,200,40,1,' h');
+    render();
+  }
+  if(day===12)initSimulation();
+  if(kmRecordsLab)setupKaplanMeierLab();
+  if(editableFitting){
+    setup('How does each observation shape the fit?','Edit the ten field records. Include or exclude each pump, change its age, or switch between observed failure and right censoring. The fitted density and reliability update immediately.','Predict the direction of change before editing a record. Select a pump number to inspect its likelihood contribution.','Compare moving a failure to a later age, changing that failure to a censored record, and excluding the record entirely. Which likelihood factor changes?');
+    select('data','Dataset',[['source','Ten pump records (adapted from Janet)'],['sim','Simulated fleet (24 units)']],resetFieldEditor);
+    select('model','Lifetime distribution',[['exp','Exponential'],['weibull','Weibull']]);
+    range('cutoff','End of observation',1,20000,7000,1,' h');
+    range('mission','Mission age',0,20000,1000,100,' h');
+    $('controls').insertAdjacentHTML('beforeend','<div class="lab-row"><h3>Individual records</h3><button id="reset-records" type="button" class="secondary">Reset</button></div><p class="desc">A global cutoff caps all recorded ages. A later failure becomes censored. Select a pump number to inspect it.</p><div id="record-editor" class="record-editor"></div>');
+    $('reset-records').addEventListener('click',resetFieldEditor);
+    resetFieldEditor();
+  }
+  if(goodnessOfFitLab)setupGoodnessOfFitLab();
+  if((day===13||day===14)&&!kmRecordsLab&&!editableFitting&&!goodnessOfFitLab){setup(day===13?'Observe censored field lifetimes':'Fit reliability with censored data',day===13?'A fleet is observed until failure or the end of monitoring. Track what is known at each age and estimate reliability from the changing risk set.':'Fit a lifetime distribution to both failure and still-functioning records. Compare the result with fitting the failed records alone.',day===13?'Predict the effect of shortening the observation period.':'Predict whether ignoring censored units increases or decreases the fitted hazard.',day===13?'Why do pumps leave the risk set at their censoring age while estimated reliability stays level?':'What do the censored records tell the model about how long the assets have been operating?');select('data','Dataset',[['source',usesAdaptedRecords?'Ten pump records (adapted from Janet)':'Janet’s ten field records'],['sim','Simulated fleet (24 units)']]);range('cutoff','End of observation',200,7000,7000,usesAdaptedRecords?10:100,' h');if(day===14){select('model','Lifetime distribution',[['exp','Exponential'],['weibull','Weibull']]);range('mission','Mission age',0,7000,1000,100,' h');}render();}
+  if(targetLab)setupTargetLab();
+  if(day===15&&activity==='binomial-tails'){
+    setup(
+      'Explore both binomial tails',
+      'Find both limits of the exact 95% confidence interval for pump reliability at 250 h.',
+      '',
+      'Predict which proposed reliabilities each tail will rule out. Move the slider to find where each tail reaches 2.5%.'
+    );
+    $('lab-inputs').remove();
+    setupTailExplorer();
+  }else if(day===15&&!targetLab){
+    const initialCount=intervalWidthsLab?10:50;
+    setup(
+      intervalWidthsLab?'Compare interval widths':'Confidence, reliability targets and model fit',
+      intervalWidthsLab
+        ? 'Start with two failures among ten pumps at 250 h. The observed failure fraction is the number of failures divided by the number tested.'
+        : 'We observe failures in a fixed-age engine test and estimate reliability. Separately compare grouped failure counts with the predictions of a specified exponential lifetime model.',
+      intervalWidthsLab
+        ? 'Predict how the interval changes when you test 100 pumps at the same 20% observed failure fraction.'
+        : 'Predict the change in the interval if we increase the fleet size at a similar observed survival fraction.',
+      intervalWidthsLab
+        ? 'At 95% confidence, compare 8 of 10 with 80 of 100 survivors. Which estimate has greater precision? Then keep 8 of 10 and compare confidence levels of 95% and 80%. Using α = 1 − C, explain how the confidence level C, α, and interval width change.'
+        : 'Does a high point estimate establish a reliability target? What happens when the model predicts very different failure counts?'
+    );
+    range('n',intervalWidthsLab?'Pumps observed':'Engines tested',10,500,initialCount,10);
+    if(intervalWidthsLab){
+      range('failures','Observed failure fraction',0,100,20,1,'%');
+      updateIntervalPlot=setupIntervalPlot();
+    }else{
+      range('failures','Observed failures',0,initialCount,1);
+    }
+    range('conf','Confidence level',80,99,95,1,'%');
+    if(!intervalWidthsLab){
+      range('target','Reliability target',50,99,95,1,'%');
+      range('rate','Specified exponential rate (per h)',.001,.005,.0025,.0001);
+    }
+    render();
+  }
+})();
+
+</script></body></html>
