@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Search for a replacement interval | MIE1721H</title>
 <style>
-  :root { color-scheme: light; --blue:#2050a0; --teal:#15705a; --orange:#a45512; --ink:#20344b; --muted:#526783; --line:#c6d6e9; }
+  :root { color-scheme: light; --blue:#2050a0; --teal:#15705a; --orange:#a45512; --purple:#6e4692; --ink:#20344b; --muted:#526783; --line:#c6d6e9; }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; background:#eef2f7; color:var(--ink); font:1rem/1.5 system-ui,sans-serif; }
   main { max-width:76rem; margin:auto; padding:clamp(.85rem,3vw,2rem); }
   h1,h2 { margin:0 0 .65rem; line-height:1.15; color:#183c71; }
@@ -35,10 +36,12 @@
   .comparison-toggle input { width:1rem; min-height:0; height:1rem; margin:0; accent-color:var(--blue); }
   .long-stats .stat { border-color:#ead6c1; background:#fbf5ee; }
   .long-stats .stat output { color:var(--orange); }
+  .reference-stats .stat output { color:var(--purple); }
   .chart-key { display:flex; gap:1rem; flex-wrap:wrap; margin:.6rem 0 0; }
   .chart-key span { display:inline-flex; align-items:center; gap:.4rem; }
   .chart-key span::before { content:""; display:block; width:1.5rem; border-top:2px solid var(--blue); }
   .chart-key .long-key::before { border-top:2px dashed var(--orange); }
+  .chart-key .reference-key::before { border-top:2px dotted var(--purple); }
   .chart { display:block; width:100%; }
   svg text { fill:var(--ink); font:15px system-ui,sans-serif; }
   .chart-note { min-height:2.8rem; margin-bottom:.7rem; }
@@ -87,10 +90,13 @@
         <label for="spacing">Search spacing (h)<input id="spacing" type="number" min=".01" max="100" step=".01" value=".25" required></label>
         <label for="steps">Failure-count steps per block, m<input id="steps" type="number" min="2" max="256" step="1" value="64" required></label>
         <p class="small" id="fraction">Each failure-count step is 1/64 of its candidate block.</p>
+        <label class="comparison-toggle" for="enable-reference"><input id="enable-reference" type="checkbox" checked>Compare a fine-grid reference</label>
+        <label id="reference-steps-label" for="reference-steps">Fine steps per block<input id="reference-steps" type="number" min="32" max="1024" step="1" value="512" required></label>
       </fieldset>
       <div class="actions">
         <button type="submit">Run exhaustive search</button>
-        <button type="button" id="reset">Reset</button>
+        <button type="button" id="example">Load the lecture example</button>
+        <button type="button" id="reset-search">Reset</button>
       </div>
       <p class="small status" id="status" role="status"></p>
     </form>
@@ -100,6 +106,14 @@
         <div class="stat">Best time-grid block <output id="best"></output></div>
         <div class="stat">Time-grid cost at best block <output id="cost"></output></div>
         <div class="stat">Inner step at best block <output id="inner"></output></div>
+      </div>
+      <div id="reference-results" hidden>
+        <div class="stats reference-stats" aria-live="polite">
+          <div class="stat">Best fine-grid block <output id="reference-best"></output></div>
+          <div class="stat">Fine-grid cost at best block <output id="reference-cost"></output></div>
+          <div class="stat">Fine step at best block <output id="reference-delta"></output></div>
+        </div>
+        <p class="small">Refine the search spacing to test nearby block lengths.</p>
       </div>
       <label class="comparison-toggle" for="show-long-block">
         <input id="show-long-block" type="checkbox">
@@ -112,9 +126,9 @@
           <div class="stat">Mean time to failure, μ <output id="mttf"></output></div>
         </div>
         <p class="small" id="long-note"></p>
-        <p class="small chart-key"><span>Time grid</span><span class="long-key">Long-block approximation</span></p>
       </div>
       <p class="small" id="long-error" role="status" hidden>Long-block costs are too large to plot. Enter smaller replacement charges.</p>
+      <p class="small chart-key"><span>Time grid</span><span id="reference-key" class="reference-key" hidden>Fine-grid reference</span><span id="long-key" class="long-key" hidden>Long-block approximation</span></p>
       <svg id="plot" class="chart" viewBox="0 0 710 342" role="img" aria-label="Estimated cost at each candidate block length"></svg>
       <p class="small chart-note" id="comparison"></p>
       <details>
@@ -127,6 +141,8 @@
                 <th scope="col">Inner step (h)</th>
                 <th scope="col">Time-grid failures</th>
                 <th scope="col">Time-grid cost ($/h)</th>
+                <th scope="col" id="reference-mean-heading" hidden>Fine-grid failures</th>
+                <th scope="col" id="reference-cost-heading" hidden>Fine-grid cost ($/h)</th>
                 <th scope="col" id="long-mean-heading" hidden>Long-block failures</th>
                 <th scope="col" id="long-cost-heading" hidden>Long-block cost ($/h)</th>
               </tr>
@@ -168,12 +184,15 @@
     const probabilities = new Float64Array(steps + 1);
     const count = new Float64Array(steps + 1);
     for (let i = 1; i <= steps; i++) {
-      probabilities[i] = cdf(i * delta) - cdf((i - 1) * delta);
+      count[i] = cdf(i * delta);
+      probabilities[i] = count[i] - count[i - 1];
     }
-    for (let j = 1; j <= steps; j++) {
-      for (let i = 1; i <= j; i++) {
-        count[j] += (1 + count[j - i]) * probabilities[i];
+    for (let j = 2; j <= steps; j++) {
+      let mean = count[j];
+      for (let i = 1; i < j; i++) {
+        mean += count[j - i] * probabilities[i];
       }
+      count[j] = mean;
     }
     return count[steps];
   }
@@ -185,12 +204,15 @@
     return candidates;
   }
 
-  function drawChart(candidates, best, showLong, longBest) {
+  function drawChart(candidates, best, referenceBest, showLong, longBest) {
     const plot = byId("plot");
     const left = 83, right = 666, top = 22, bottom = 277;
     const minX = candidates[0].time, maxX = candidates.at(-1).time;
-    const maxCost = Math.max(...candidates.map(row => showLong ? Math.max(row.cost, row.longCost) : row.cost));
-    const minCost = showLong ? Math.min(...candidates.map(row => Math.min(row.cost, row.longCost))) : 0;
+    const costs = candidates.flatMap(row => [
+      row.cost, ...(referenceBest ? [row.referenceCost] : []), ...(showLong ? [row.longCost] : [])
+    ]);
+    const maxCost = Math.max(...costs);
+    const minCost = showLong || referenceBest ? Math.min(...costs) : 0;
     const minY = minCost < maxCost ? Math.max(0, minCost - (maxCost - minCost) * 0.1) : 0;
     const maxY = maxCost > 0 ? Math.min(maxCost + (maxCost - minY) * 0.08, Number.MAX_VALUE) : 1;
     const ySpan = maxY - minY;
@@ -199,7 +221,7 @@
     const yTicks = Array.from({ length: 6 }, (_, i) => minY + (i / 5) * ySpan);
     const yDecimals = Math.min(6, Math.max(2, Math.ceil(-Math.log10(ySpan / 5))));
     const xTicks = minX === maxX ? [minX] : Array.from({ length: 5 }, (_, i) => minX + i * (maxX - minX) / 4);
-    const line = candidates.map(row => `${x(row.time)},${y(row.cost)}`).join(" ");
+    const points = key => candidates.map(row => `${x(row.time)},${y(row[key])}`).join(" ");
     plot.innerHTML = `
       <title>Estimated cost at each tested block length</title>
       ${yTicks.map(c => `<line x1="${left}" x2="${right}" y1="${y(c)}" y2="${y(c)}" stroke="#dae4f0"/>
@@ -209,29 +231,40 @@
       <path d="M${left} ${top}V${bottom}H${right}" fill="none" stroke="#526783" stroke-width="1.5"/>
       <text x="${(left + right) / 2}" y="329" text-anchor="middle">Candidate block length (h)</text>
       <text transform="translate(20 ${(top + bottom) / 2}) rotate(-90)" text-anchor="middle">Estimated cost ($/h)</text>
-      <polyline points="${line}" fill="none" stroke="var(--blue)" stroke-width="2"/>
-      ${candidates.map(row => `<circle cx="${x(row.time)}" cy="${y(row.cost)}" r="3" fill="var(--blue)">
+      <polyline points="${points("cost")}" fill="none" stroke="var(--blue)" stroke-width="2"/>
+      ${candidates.map(row => `<circle cx="${x(row.time)}" cy="${y(row.cost)}" r="${candidates.length > 35 ? 1.2 : 3}" fill="var(--blue)">
         <title>Time grid · ${fixed(row.time)} h · ${dollars(row.cost)}/h</title></circle>`).join("")}
-      ${showLong ? `<polyline points="${candidates.map(row => `${x(row.time)},${y(row.longCost)}`).join(" ")}"
+      ${referenceBest ? `<polyline points="${points("referenceCost")}" fill="none" stroke="var(--purple)" stroke-width="2.5" stroke-dasharray="2 4"/>` : ""}
+      ${showLong ? `<polyline points="${points("longCost")}"
         fill="none" stroke="var(--orange)" stroke-width="2" stroke-dasharray="7 5"/>` : ""}
       <circle cx="${x(best.time)}" cy="${y(best.cost)}" r="6.5" fill="var(--teal)" stroke="#fff" stroke-width="2.5">
         <title>Best time-grid block · ${fixed(best.time)} h · ${dollars(best.cost)}/h</title></circle>
+      ${referenceBest ? `<circle cx="${x(referenceBest.time)}" cy="${y(referenceBest.referenceCost)}" r="8" fill="none" stroke="var(--purple)" stroke-width="2">
+        <title>Best fine-grid block · ${fixed(referenceBest.time)} h · ${dollars(referenceBest.referenceCost)}/h</title></circle>` : ""}
       ${longBest ? `<rect x="${x(longBest.time) - 4}" y="${y(longBest.longCost) - 4}" width="8" height="8"
         fill="#fff" stroke="var(--orange)" stroke-width="2">
         <title>Best long-block candidate · ${fixed(longBest.time)} h · ${dollars(longBest.longCost)}/h</title></rect>` : ""}`;
-    const description = showLong ? "Time-grid and long-block costs" : "Time-grid costs";
-    plot.setAttribute("aria-label", `${description} at ${candidates.length} candidate lengths. Best time-grid block ${fixed(best.time)} hours.`);
+    plot.setAttribute("aria-label", `Costs at ${candidates.length} candidate lengths. Best time-grid block ${fixed(best.time)} hours.${referenceBest ? " Best fine-grid block " + fixed(referenceBest.time) + " hours." : ""}`);
   }
 
   function renderResults() {
     if (!latestSearch) return;
-    const {rows, best, mu, planned} = latestSearch;
+    const {rows, best, referenceBest, referenceSteps, mu, planned} = latestSearch;
     const showLong = showLongBlock.checked && rows.every(row => Number.isFinite(row.longCost));
     const longBest = showLong && (planned > 0 || rows.length === 1) ? rows.at(-1) : null;
     byId("long-results").hidden = !showLong;
     byId("long-error").hidden = !showLongBlock.checked || showLong;
     byId("long-mean-heading").hidden = !showLong;
     byId("long-cost-heading").hidden = !showLong;
+    byId("long-key").hidden = !showLong;
+    for (const id of ["reference-results", "reference-key", "reference-mean-heading", "reference-cost-heading"]) {
+      byId(id).hidden = !referenceBest;
+    }
+    if (referenceBest) {
+      output("reference-best", `${fixed(referenceBest.time)} h`);
+      output("reference-cost", `${dollars(referenceBest.referenceCost)}/h`);
+      output("reference-delta", `${fixed(referenceBest.time / referenceSteps, 6)} h`);
+    }
     if (showLong) {
       output("long-best", longBest ? `${fixed(longBest.time)} h` : "All lengths tie");
       output("long-cost", `${dollars(rows.at(-1).longCost)}/h`);
@@ -243,11 +276,15 @@
     }
     byId("rows").innerHTML = rows.map(row => `<tr${row === best ? ' class="best"' : ""}>
       <td>${fixed(row.time)}</td><td>${fixed(row.delta, 6)}</td><td>${fixed(row.mean, 5)}</td><td>${row.cost.toFixed(3)}</td>
+      ${referenceBest ? `<td>${fixed(row.referenceMean, 5)}</td><td>${row.referenceCost.toFixed(3)}</td>` : ""}
       ${showLong ? `<td>${fixed(row.longMean, 5)}</td><td>${row.longCost.toFixed(3)}</td>` : ""}</tr>`).join("");
-    drawChart(rows, best, showLong, longBest);
+    drawChart(rows, best, referenceBest, showLong, longBest);
   }
 
   function updateControls() {
+    const reference = byId("enable-reference").checked;
+    byId("reference-steps-label").hidden = !reference;
+    byId("reference-steps").disabled = !reference;
     const lecture = byId("model").value === "lecture";
     byId("weibull").hidden = lecture;
     byId("shape").disabled = lecture;
@@ -265,6 +302,7 @@
     if (!settings.reportValidity()) return;
     const start = byId("start").valueAsNumber, end = byId("end").valueAsNumber;
     const spacing = byId("spacing").valueAsNumber, steps = byId("steps").valueAsNumber;
+    const referenceSteps = byId("enable-reference").checked ? byId("reference-steps").valueAsNumber : 0;
     const planned = byId("planned").valueAsNumber, failed = byId("failed").valueAsNumber;
     if (end < start) {
       output("status", "The longest block must be at least as long as the shortest block.");
@@ -275,6 +313,14 @@
       output("status", "This search has more than 1,000 candidates. Increase the search spacing or narrow the range.");
       return;
     }
+    if (referenceSteps && referenceSteps <= steps) {
+      output("status", "Choose more steps for the fine-grid reference than for the time grid.");
+      return;
+    }
+    if (candidates.length * referenceSteps ** 2 / 2 > 150_000_000) {
+      output("status", "Use fewer candidates, fewer fine steps, or turn off the fine-grid comparison.");
+      return;
+    }
     const shape = byId("shape").valueAsNumber, scale = byId("scale").valueAsNumber;
     const lecture = byId("model").value === "lecture";
     const mu = lecture ? 2 * Math.sqrt(6) / 3 : scale * gamma(1 + 1 / shape);
@@ -283,17 +329,23 @@
       : u => -Math.expm1(-((u / scale) ** shape));
     const rows = candidates.map(time => {
       const mean = renewalMean(time, steps, cdf);
-      return {
+      const row = {
         time, delta: time / steps, mean, cost: (planned + failed * mean) / time,
         longMean: time / mu, longCost: planned / time + failed / mu
       };
+      if (referenceSteps) {
+        row.referenceMean = renewalMean(time, referenceSteps, cdf);
+        row.referenceCost = (planned + failed * row.referenceMean) / time;
+      }
+      return row;
     });
-    if (rows.some(row => !Number.isFinite(row.cost))) {
+    if (rows.some(row => !Number.isFinite(row.cost) || (referenceSteps && !Number.isFinite(row.referenceCost)))) {
       output("status", "The cost is too large to plot. Enter smaller replacement charges.");
       return;
     }
     const best = rows.reduce((lowest, row) => row.cost < lowest.cost ? row : lowest);
-    latestSearch = {rows, best, mu, planned};
+    const referenceBest = referenceSteps ? rows.reduce((lowest, row) => row.referenceCost < lowest.referenceCost ? row : lowest) : null;
+    latestSearch = {rows, best, referenceBest, referenceSteps, mu, planned};
     output("best", `${fixed(best.time)} h`);
     output("cost", `${dollars(best.cost)}/h`);
     output("inner", `${fixed(best.delta, 6)} h`);
@@ -308,7 +360,15 @@
   });
   settings.addEventListener("submit", event => { event.preventDefault(); runSearch(); });
   showLongBlock.addEventListener("change", renderResults);
-  byId("reset").addEventListener("click", () => {
+  byId("example").addEventListener("click", () => {
+    settings.reset();
+    byId("spacing").value = 0.01;
+    byId("steps").value = 2;
+    byId("reference-steps").value = 1024;
+    showLongBlock.checked = true;
+    runSearch();
+  });
+  byId("reset-search").addEventListener("click", () => {
     settings.reset();
     showLongBlock.checked = false;
     runSearch();
