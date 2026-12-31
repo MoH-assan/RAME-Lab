@@ -127,6 +127,18 @@
           </div>
         </div>
       </section>
+      <section class="card" id="cost-difference" aria-labelledby="cost-difference-heading">
+        <h2 id="cost-difference-heading">Difference in cost per operating hour</h2>
+        <div class="comparison">
+          <div class="chart">
+            <svg id="cost-difference-plot" role="img" aria-label="Block cost per hour minus age cost per hour versus planned interval. Positive values favor age replacement."></svg>
+          </div>
+          <div>
+            <p><strong>Block cost minus age cost</strong> at the same planned interval. Above zero, age replacement costs less. Below zero, block replacement costs less.</p>
+            <p class="reading small">At the selected interval <strong id="selected-cost-gap"></strong></p>
+          </div>
+        </div>
+      </section>
       <section class="card" id="scheduled-age" aria-labelledby="scheduled-age-heading">
         <div class="plot-heading">
           <h2 id="scheduled-age-heading">Scheduled replacement</h2>
@@ -386,6 +398,16 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       dots: [[selected.age.rate, 'blue'], [selected.block.rate, 'orange']],
       stars: [{ ...blockBest, color: 'orange', glyph: '◇', size: 30 }, { ...ageBest, color: 'blue', size: 14 }]
     });
+    const gap = selected.block.rate - selected.age.rate;
+    const gaps = points.map(([t, values]) => [t, values.block.rate - values.age.rate]);
+    const gapLimit = 1.1 * Math.max(.01, ...gaps.map(([, value]) => Math.abs(value)));
+    plot('cost-difference-plot', {
+      ...common, min: -gapLimit, max: gapLimit, label: 'Block − age ($/h)',
+      curves: [[[[start, 0], [end, 0]], 'muted', '7 4'], [gaps, 'purple']], dots: [[gap, 'purple']]
+    });
+    const formattedGap = rate(Math.abs(gap));
+    const sign = formattedGap === '$0.00/h' ? '' : gap < 0 ? '−' : '+';
+    show('selected-cost-gap', sign + formattedGap);
     plotPolicyMetric('scheduled-probability-plot', points, selected, 'scheduledProbability', { ...common, percent: true, label: 'Probability' });
     plotPolicyMetric('scheduled-age-plot', points, selected, 'scheduledAge', { ...common, label: 'Mean part age (h)' });
     plotPolicyMetric('cycle-time-plot', points, selected, 'time', { ...common, label: 'Cycle time (h)' });
