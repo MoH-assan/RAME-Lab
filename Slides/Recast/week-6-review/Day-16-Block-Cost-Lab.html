@@ -34,13 +34,15 @@
   .metric output{display:block;font-size:1.18rem}
   .metric.scheduled output{color:var(--orange)}.metric.failure output{color:var(--red)}.metric.operating output{color:var(--green)}
   svg{display:block;width:100%;overflow:visible}
-  svg text{font:14px system-ui,sans-serif;fill:var(--ink)}
+  svg text{font:15px system-ui,sans-serif;fill:var(--ink)}
   .key{display:flex;flex-wrap:wrap;gap:.15rem .75rem;margin:0}
   .key span{display:inline-flex;align-items:center;gap:.4rem}
   .key span::before{content:"";width:1.35rem;border-top:3px solid var(--blue)}
   .key .scheduled::before{border-color:var(--orange);border-top-style:dashed}
   .key .failure::before{border-color:var(--red);border-top-style:dotted}
   .key .operating::before{border-color:var(--green);border-top-style:dashed}
+  .key .optimum::before{content:"★";width:auto;border:0;color:var(--purple)}
+  svg .optimum-label{fill:#4d2a71;font-size:14px;font-weight:700;paint-order:stroke fill;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
   .map-gallery,.plot-notes{grid-column:1/-1;scroll-margin-top:1rem}
   .map-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem 1rem;margin-bottom:.45rem}
   .map-heading h2,.map-heading .scale,.map-marks{margin:0}
@@ -62,10 +64,15 @@
     .results,.map-grid,.plot-notes{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
   @media(min-width:80rem){
+    main{padding-top:1rem}
+    h1{font-size:2.125rem}
+    .layout{margin-top:.7rem}
     .results,.map-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-    .plot-card svg{max-height:clamp(9rem,calc((100dvh - 18rem)/2),17rem)}
+    .results,.map-grid{gap:.55rem}
+    .plot-card{padding:.45rem .7rem}
+    .plot-card svg{max-height:clamp(8.75rem,calc((100dvh - 26rem)/3),17rem)}
   }
-  @media(max-width:32rem){.metric output{font-size:1rem}svg text{font-size:16px}}
+  @media(max-width:32rem){.metric output{font-size:1rem}svg text{font-size:18px}}
 </style>
 </head>
 <body>
@@ -107,33 +114,34 @@
     <div class="results">
       <section class="card plot-card" aria-labelledby="cost-title">
         <h2 id="cost-title">Cost per operating hour</h2>
-        <svg id="cost" viewBox="0 0 355 225" role="img" aria-label="Scheduled, failure, operating and total costs across calendar block lengths"></svg>
-        <p class="key small"><span>Total</span><span class="scheduled">Scheduled changes</span><span class="failure">Changes after failure</span><span id="operating-key" class="operating" hidden>Operating cost</span></p>
+        <svg id="cost" viewBox="0 0 465 225" role="img" aria-label="Scheduled, failure, operating and total costs across calendar block lengths"></svg>
+        <p class="key small"><span>Total</span><span class="scheduled">Scheduled changes</span><span class="failure">Changes after failure</span><span id="operating-key" class="operating" hidden>Operating cost</span><span id="optimum-key" class="optimum">Least-cost point</span></p>
       </section>
       <section class="card plot-card" aria-labelledby="reliability-title">
         <h2 id="reliability-title">Reliability of a new part</h2>
-        <svg id="reliability" viewBox="0 0 355 225" role="img" aria-label="Weibull reliability by part age"></svg>
+        <svg id="reliability" viewBox="0 0 465 225" role="img" aria-label="Weibull reliability by part age"></svg>
       </section>
       <section class="card plot-card" aria-labelledby="hazard-title">
         <h2 id="hazard-title">Hazard of a surviving part</h2>
-        <svg id="hazard" viewBox="0 0 355 225" role="img" aria-label="Weibull hazard by part age"></svg>
+        <svg id="hazard" viewBox="0 0 465 225" role="img" aria-label="Weibull hazard by part age"></svg>
       </section>
       <section class="map-gallery" id="optimum-maps" aria-labelledby="map-gallery-title">
         <div class="map-heading">
-          <h2 id="map-gallery-title">Least-cost block length by input pair</h2>
-          <p class="scale small"></p>
+          <h2 id="map-gallery-title">Least-cost block length t<sub>p</sub><sup>★</sup></h2>
+          <p id="length-scale" class="scale small" aria-label="Block length color scale"></p>
           <p class="map-marks small">
-            <span><b aria-hidden="true">+</b> Current sliders</span>
+            <span><b aria-hidden="true">+</b> Current slider optimum</span>
             <span><b aria-hidden="true">□</b> Inspected cell</span>
           </p>
         </div>
-        <div class="map-grid" id="map-grid">
-          <section class="card plot-card" id="optimal-block" aria-labelledby="opt-title">
-            <h3 id="opt-title">Scheduled cost and failure cost</h3>
-            <svg id="opt-map" viewBox="0 0 355 225" role="img" tabindex="0"></svg>
-            <output id="opt-cell" class="small map-reading"></output>
-          </section>
+        <div class="map-grid" id="map-grid"></div>
+      </section>
+      <section class="map-gallery" id="minimum-cost-maps" aria-labelledby="minimum-cost-title">
+        <div class="map-heading">
+          <h2 id="minimum-cost-title">Minimum cost rate C<sup>★</sup> ($/h)</h2>
+          <p id="cost-scale" class="scale small" aria-label="Shared minimum cost color scale"></p>
         </div>
+        <div class="map-grid" id="cost-map-grid"></div>
       </section>
       <div class="plot-notes">
         <section class="card" aria-labelledby="selected-title">
@@ -152,7 +160,7 @@
         <section class="card" aria-labelledby="map-details-title">
           <h2 id="map-details-title">How to read the maps</h2>
           <p id="current-optimum" class="small"></p>
-          <p class="small">Each map varies two inputs and holds the others at their slider values. Hover, tap or use the arrow keys on a focused map to inspect a cell.</p>
+          <p class="small">Each column varies the same two inputs. All other inputs stay at their slider values. The + gives the optimum for the exact slider settings. Hover, tap or use the arrow keys on a focused map to see the best length and cost for a sampled cell in both rows.</p>
           <p class="small">Each cell searches 0.25 to 6 h in 0.025 h steps. A minimum at either end can point to a better block length outside the search range.</p>
           <p class="small">Changes are instantaneous here. The deterministic availability calculation includes replacement downtime.</p>
         </section>
@@ -177,14 +185,18 @@
     failed: { label:"Failure cost C_f", unit:"$" },
     growth: { label:"Rate growth k", unit:"$/h²" }
   };
-  const colors = [
+  const lengthColors = [
     [.5,"#e8f5fa","0.25–0.5"],[1,"#b8deed",">0.5–1"],
     [2,"#78bad7",">1–2"],[3,"#3f8eb5",">2–3"],
     [4.5,"#296793",">3–4.5"],[6,"#1d4876",">4.5–6"]
   ];
+  const costColors = ["#fff1d5", "#fed49b", "#fca767", "#e87442", "#bc4431", "#7f2027"];
   const tieColor = "#d6d8de";
-  const featuredPair = {x:"planned",y:"failed"};
-  const otherPairs = [{x:"beta",y:"eta"}, {x:"gamma",y:"growth"}];
+  const inputPairs = [
+    {x:"planned",y:"failed",title:"Scheduled cost and failure cost"},
+    {x:"beta",y:"eta"},
+    {x:"gamma",y:"growth"}
+  ];
   const countsCache = new Map();
   let lastMapSettings;
   const number = (x, digits = 2) => Number(x.toFixed(digits)).toString();
@@ -276,7 +288,7 @@
   }
 
   function colorFor(result) {
-    return result.ties > 1 ? tieColor : (colors.find(([limit]) => result.first <= limit + 1e-9) ?? colors.at(-1))[1];
+    return result.ties > 1 ? tieColor : (lengthColors.find(([limit]) => result.first <= limit + 1e-9) ?? lengthColors.at(-1))[1];
   }
 
   function outcome(result) {
@@ -284,18 +296,18 @@
     return `${result.ties} tested lengths tie (first ${number(result.first,3)} h, last ${number(result.last,3)} h) at ${currency(result.best)}`;
   }
 
-  const mapLeft = 62, mapRight = 339, mapTop = 12, mapBottom = 169;
+  const mapLeft = 62, mapRight = 449, mapTop = 12, mapBottom = 169;
   const cellWidth = (mapRight - mapLeft) / mapPoints, cellHeight = (mapBottom - mapTop) / mapPoints;
   const columnX = i => mapLeft + i * cellWidth;
   const rowY = j => mapBottom - (j + 1) * cellHeight;
   const axisLabel = key => parameters[key].label + (parameters[key].unit ? ` (${parameters[key].unit})` : "");
   const gridIndex = (value, values) => (value - values[0]) * (mapPoints - 1) / (values.at(-1) - values[0]);
 
-  function viewMap(pair, chart, reading) {
-    const {x,y} = pair;
-    const xs = axisValues(x), ys = axisValues(y);
+  function viewMap(pair, chart, reading, metric) {
+    const {x,y,xs,ys} = pair;
     const ticks = [0,3,6,9,12];
-    chart.setAttribute("aria-label", `Least-cost block length by ${axisLabel(x)} and ${axisLabel(y)}. Use arrow keys to inspect cells.`);
+    chart.setAttribute("aria-label", `${metric === "length" ? "Least-cost block length" : "Minimum cost rate"} by ${axisLabel(x)} and ${axisLabel(y)}. Use arrow keys to inspect cells.`);
+    chart.setAttribute("aria-describedby", reading.id);
     chart.innerHTML = `
       ${ys.flatMap((_, row) => xs.map((_, col) => `<rect data-cell="${row * mapPoints + col}" x="${columnX(col)}" y="${rowY(row)}" width="${cellWidth + .05}" height="${cellHeight + .05}"/>`)).join("")}
       ${ticks.map(i => `<text x="${columnX(i)+cellWidth/2}" y="${mapBottom+19}" text-anchor="middle">${number(xs[i])}</text>
@@ -311,96 +323,126 @@
 
     const cursor = chart.querySelector("[data-cursor]");
     const view = {
-      x, y, xs, ys, rects: chart.querySelectorAll("[data-cell]"), cross: chart.querySelector("[data-cross]"),
-      inspect(index) {
-        if (view.inspectedCell === index) return;
-        view.inspectedCell = index;
-        view.renderReading();
-      },
+      metric, rects: chart.querySelectorAll("[data-cell]"), cross: chart.querySelector("[data-cross]"),
       renderReading() {
-        const index = view.inspectedCell;
+        const index = pair.inspectedCell;
         if (index === undefined) {
           cursor.setAttribute("visibility", "hidden");
-          reading.textContent = `${axisLabel(x)} ${number(view.currentX)}, ${axisLabel(y)} ${number(view.currentY)} → ${outcome(view.currentBest)}.`;
+          reading.textContent = `${axisLabel(x)} ${number(pair.currentX)}, ${axisLabel(y)} ${number(pair.currentY)} → ${outcome(pair.currentBest)}.`;
           return;
         }
         cursor.setAttribute("visibility", "visible");
         const col = index % mapPoints, row = Math.floor(index / mapPoints);
         cursor.setAttribute("x", columnX(col));
         cursor.setAttribute("y", rowY(row));
-        const cell = view.cells[index];
-        reading.textContent = `${axisLabel(x)} ${number(xs[col])}, ${axisLabel(y)} ${number(ys[row])} → ${outcome({...cell, best:cell.best + view.base})}.`;
+        const cell = pair.cells[index];
+        reading.textContent = `${axisLabel(x)} ${number(xs[col])}, ${axisLabel(y)} ${number(ys[row])} → ${outcome({...cell, best:cell.best + pair.base})}.`;
       }
     };
 
-    const inspect = event => {
-      if (!view.cells) return;
+    function inspect(index) {
+      if (pair.inspectedCell === index) return;
+      pair.inspectedCell = index;
+      for (const map of pair.views) map.renderReading();
+    }
+    const inspectTarget = event => {
+      if (!pair.cells) return;
       const cell = event.target.closest("[data-cell]");
-      view.inspect(cell ? Number(cell.dataset.cell) : undefined);
+      inspect(cell ? Number(cell.dataset.cell) : undefined);
     };
     chart.onpointermove = event => {
-      if (event.pointerType !== "touch") inspect(event);
+      if (event.pointerType !== "touch") inspectTarget(event);
     };
     chart.onpointerleave = event => {
-      if (event.pointerType !== "touch") view.inspect();
+      if (event.pointerType !== "touch") inspect();
     };
-    chart.onclick = inspect;
-    chart.onblur = () => view.inspect();
+    chart.onclick = inspectTarget;
+    chart.onblur = () => inspect();
     chart.onkeydown = event => {
       const moves = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,1], ArrowDown:[0,-1]};
-      if (!Object.hasOwn(moves,event.key) || !view.cells) return;
+      if (!Object.hasOwn(moves,event.key) || !pair.cells) return;
       event.preventDefault();
       const [dx,dy] = moves[event.key];
       const clip = index => Math.max(0,Math.min(mapPoints-1,index));
-      const origin = view.inspectedCell ?? view.currentCell;
+      const origin = pair.inspectedCell ?? pair.currentCell;
       const col = clip(origin % mapPoints + dx);
       const row = clip(Math.floor(origin / mapPoints) + dy);
-      view.inspect(row * mapPoints + col);
+      inspect(row * mapPoints + col);
     };
     return view;
   }
 
-  const mapGrid = byId("map-grid");
-  const mapViews = [viewMap(featuredPair, byId("opt-map"), byId("opt-cell"))];
-  for (const pair of otherPairs) {
-    const titleId = `map-${pair.x}-${pair.y}`;
-    const card = document.createElement("section");
-    card.className = "card plot-card";
-    card.setAttribute("aria-labelledby", titleId);
-    card.innerHTML = `<h3 id="${titleId}">${parameters[pair.x].label} and ${parameters[pair.y].label}</h3>
-      <svg viewBox="0 0 355 225" role="img" tabindex="0"></svg>
-      <output class="small map-reading"></output>`;
-    mapGrid.append(card);
-    mapViews.push(viewMap(pair, card.querySelector("svg"), card.querySelector("output")));
+  for (const [index, pair] of inputPairs.entries()) {
+    pair.xs = axisValues(pair.x);
+    pair.ys = axisValues(pair.y);
+    pair.views = [];
+    for (const [metric, grid] of [["length", byId("map-grid")], ["cost", byId("cost-map-grid")]]) {
+      const isFirstLength = index === 0 && metric === "length";
+      const prefix = isFirstLength ? "opt" : `${metric}-${pair.x}-${pair.y}`;
+      const card = document.createElement("section");
+      if (isFirstLength) card.id = "optimal-block";
+      card.className = "card plot-card";
+      card.setAttribute("aria-labelledby", `${prefix}-title`);
+      const title = pair.title ?? `${parameters[pair.x].label} and ${parameters[pair.y].label}`;
+      card.innerHTML = `<h3 id="${prefix}-title">${title}</h3>
+        <svg id="${prefix}-map" viewBox="0 0 465 225" role="img" tabindex="0"></svg>
+        <output id="${prefix}-cell" class="small map-reading"></output>`;
+      grid.append(card);
+      pair.views.push(viewMap(pair, card.querySelector("svg"), card.querySelector("output"), metric));
+    }
   }
 
   function updateMaps(settings, best) {
     const changed = Object.keys(settings).filter(key => settings[key] !== lastMapSettings?.[key]);
     if (!changed.length) return;
-    for (const view of mapViews) {
-      const {x,y,xs,ys} = view;
-      if (!view.cells || changed.some(key => key !== x && key !== y && key !== "base")) {
-        view.cells = mapCells(view, settings);
-        view.rects.forEach((rect,index) => rect.setAttribute("fill", colorFor(view.cells[index])));
+    for (const pair of inputPairs) {
+      if (!pair.cells || changed.some(key => key !== pair.x && key !== pair.y && key !== "base")) {
+        pair.cells = mapCells(pair, settings);
       }
+    }
+    const maximum = Math.max(best.best, ...inputPairs.flatMap(pair => pair.cells.map(cell => cell.best + settings.base)));
+    const bandWidth = Math.max(.5, Math.ceil(2 * maximum / costColors.length) / 2);
+    byId("cost-scale").innerHTML = costColors.map((color, index) => `<span><i style="background:${color}"></i>${index ? ">" : ""}${number(index * bandWidth)}–${number((index + 1) * bandWidth)}</span>`).join("");
+
+    for (const pair of inputPairs) {
+      const {x,y,xs,ys} = pair;
       const xIndex = gridIndex(settings[x], xs), yIndex = gridIndex(settings[y], ys);
-      view.cross.setAttribute("transform", `translate(${columnX(xIndex)+cellWidth/2} ${rowY(yIndex)+cellHeight/2})`);
-      view.base = settings.base;
-      view.currentX = settings[x];
-      view.currentY = settings[y];
-      view.currentBest = best;
-      view.currentCell = Math.round(yIndex)*mapPoints + Math.round(xIndex);
-      view.renderReading();
+      pair.base = settings.base;
+      pair.currentX = settings[x];
+      pair.currentY = settings[y];
+      pair.currentBest = best;
+      pair.currentCell = Math.round(yIndex)*mapPoints + Math.round(xIndex);
+      for (const view of pair.views) {
+        view.cross.setAttribute("transform", `translate(${columnX(xIndex)+cellWidth/2} ${rowY(yIndex)+cellHeight/2})`);
+        view.rects.forEach((rect,index) => {
+          const cell = pair.cells[index];
+          const band = Math.max(0, Math.min(costColors.length - 1, Math.ceil((cell.best + pair.base - 1e-9) / bandWidth) - 1));
+          rect.setAttribute("fill", view.metric === "length" ? colorFor(cell) : costColors[band]);
+        });
+        view.renderReading();
+      }
     }
     lastMapSettings = settings;
   }
 
-  function plot(id, {first = 0, maximum, horizontal, vertical, lines, markers, probe, percent = false}) {
-    const left = 62, right = 339, top = 12, bottom = 169;
+  function plot(id, {first = 0, maximum, horizontal, vertical, lines, markers, probe, best, percent = false}) {
+    const left = mapLeft, right = mapRight, top = mapTop, bottom = mapBottom;
     const x = t => left + (right - left) * (t - first) / (range - first);
     const y = n => bottom - (bottom - top) * n / maximum;
     const xValues = [first, 2, 4, 6];
     const yValues = sample(0, maximum, 5, n => n).map(([n]) => n);
+    let optimumMark = "";
+    if (best) {
+      const markX = x(best.first), markY = y(best.best);
+      const toRight = markX < (left + right) / 2;
+      const labelX = markX + (toRight ? 12 : -12);
+      const labelY = markY < top + 35 ? markY + 14 : markY - 16;
+      optimumMark = `
+        <g data-optimum aria-hidden="true">
+          <text x="${markX}" y="${markY}" text-anchor="middle" dominant-baseline="central" class="optimum-label" style="font-size:20px">★</text>
+          <text x="${labelX}" y="${labelY}" text-anchor="${toRight ? "start" : "end"}" class="optimum-label">tₚ★ = ${number(best.first,3)} h<tspan x="${labelX}" dy="14">C★ = ${currency(best.best)}</tspan></text>
+        </g>`;
+    }
     byId(id).innerHTML = `
       ${yValues.map(n => `<line x1="${left}" x2="${right}" y1="${y(n)}" y2="${y(n)}" stroke="#dce5f0"/>
         <text x="${left - 8}" y="${y(n)}" text-anchor="end" dominant-baseline="middle">${percent ? number(100*n,0) + "%" : number(n)}</text>`).join("")}
@@ -410,7 +452,8 @@
       <text x="${(left+right)/2}" y="${bottom+49}" text-anchor="middle">${horizontal}</text>
       <text transform="translate(16 ${(top+bottom)/2}) rotate(-90)" text-anchor="middle">${vertical}</text>
       ${lines.map(({points,color,dash=""}) => `<polyline points="${points.map(([t,n]) => `${x(t)},${y(n)}`).join(" ")}" fill="none" stroke="var(--${color})" stroke-width="2.8" stroke-dasharray="${dash}"/>`).join("")}
-      ${markers.filter(({n}) => Number.isFinite(n) && n <= maximum).map(({n,color}) => `<circle cx="${x(probe)}" cy="${y(n)}" r="4.8" stroke="#fff" stroke-width="1.2" fill="var(--${color})"/>`).join("")}`;
+      ${markers.filter(({n}) => Number.isFinite(n) && n <= maximum).map(({n,color}) => `<circle cx="${x(probe)}" cy="${y(n)}" r="4.8" stroke="#fff" stroke-width="1.2" fill="var(--${color})"/>`).join("")}
+      ${optimumMark}`;
   }
 
   function update() {
@@ -434,11 +477,13 @@
     show("base-value", currency(base)); show("growth-value", `$${number(growth)} / h²`);
     show("planned-rate", currency(scheduled(t))); show("failure-rate", currency(failure(t))); show("operating-rate", currency(operating(t))); show("total-rate", currency(total(t)));
     byId("operating-key").hidden = !operatingActive;
+    show("optimum-key", best.ties === 1 ? "Least-cost point" : "First of the tied minima");
+    byId("cost").setAttribute("aria-label", `Calendar block cost curves. Least cost: ${outcome(best)}.`);
     show("count", `In a ${number(t)} h block, the estimated mean is ${number(countAt(t),4)} failure replacements.`);
     const totalPoints = sample(firstBlock, range, 231, total);
     plot("cost", {
       first:firstBlock, maximum:Math.max(1, ...totalPoints.map(point => point[1]), total(t)) * 1.08,
-      horizontal:"Block length tₚ (h)", vertical:"Cost rate ($/h)", probe:t,
+      horizontal:"Block length tₚ (h)", vertical:"Cost rate ($/h)", probe:t, best,
       lines:[
         {points:totalPoints,color:"blue"},
         {points:sample(firstBlock,range,231,scheduled),color:"orange",dash:"8 5"},
@@ -472,12 +517,12 @@
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(update);
   }
-  const legend = colors.map(([,color,label]) => `<span><i style="background:${color}"></i>${label} h</span>`).join("")
+  const lengthLegend = lengthColors.map(([,color,label]) => `<span><i style="background:${color}"></i>${label} h</span>`).join("")
     + `<span><i style="background:${tieColor}"></i>Tied lengths</span>`;
-  document.querySelectorAll(".scale").forEach(scale => { scale.innerHTML = legend; });
+  byId("length-scale").innerHTML = lengthLegend;
   byId("settings").addEventListener("input", updateOnFrame);
   byId("settings").addEventListener("reset", () => {
-    for (const view of mapViews) view.inspectedCell = undefined;
+    for (const pair of inputPairs) pair.inspectedCell = undefined;
     lastMapSettings = undefined;
     updateOnFrame();
   });
