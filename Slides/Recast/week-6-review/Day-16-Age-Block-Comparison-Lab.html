@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Compare age and block replacement | MIE1721H</title>
 <style>
-  :root{color-scheme:light;--ink:#20344b;--blue:#2050a0;--orange:#a55615;--line:#c6d6e9;--muted:#526783}
+  :root{color-scheme:light;--ink:#20344b;--blue:#2050a0;--orange:#a55615;--green:#14715e;--purple:#704b91;--line:#c6d6e9;--muted:#526783}
   *{box-sizing:border-box}
   body{margin:0;background:#eef2f7;color:var(--ink);font:1rem/1.45 system-ui,sans-serif}
   main{max-width:106rem;margin:auto;padding:clamp(.85rem,2vw,2rem)}
@@ -15,7 +15,7 @@
   sub,sup{line-height:0}
   a{color:var(--blue)}
   .links,.key{display:flex;flex-wrap:wrap;gap:.25rem .9rem}
-  .layout,.comparison{display:grid;gap:.85rem;min-width:0}
+  .layout,.comparison,.results,.plot-grid{display:grid;gap:.85rem;min-width:0}
   .layout{margin-top:1rem;align-items:start}
   .card{min-width:0;padding:clamp(.8rem,1.3vw,1.15rem);background:#fff;border:1px solid var(--line);border-radius:.65rem}
   fieldset{border:0;padding:0;margin:0 0 1rem;min-width:0}
@@ -39,13 +39,26 @@
   .compare-table th:first-child{text-align:left}
   .compare-table tbody th{width:44%}
   .notes{margin-top:.8rem;padding-top:.8rem;border-top:1px solid var(--line)}
-  .notes p:last-child,#plot-window:empty{margin:0}
+  .notes p:last-child,.chart p:last-child{margin-bottom:0}
+  .reading{background:#f1f5fa;border-radius:.35rem;padding:.55rem .65rem;margin-bottom:.65rem}
+  .reading p{margin:0}
+  .reading p+p{margin-top:.25rem}
+  .plot-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.25rem .8rem;margin-bottom:.55rem}
+  .plot-heading h2,.plot-heading p{margin:0}
+  .unit-control{justify-content:flex-start}
+  .chart h3{color:#183c71;font-size:1rem;margin:0}
+  .chart svg{max-height:17rem}
+  .lifetime-summary{margin:0 0 .55rem}
+  .lifetime-summary strong{color:#183c71}
+  #plot-window:empty,#weibull-note:empty{display:none}
   @media(min-width:48rem){
     .layout{grid-template-columns:clamp(14rem,20vw,17rem) minmax(0,1fr)}
     #inputs{position:sticky;top:1rem;max-height:calc(100dvh - 2rem);overflow:auto}
   }
   @media(min-width:74rem){
     .comparison{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start;gap:1.25rem}
+    .policy-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .lifetime-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
 </style>
 <main>
@@ -81,34 +94,95 @@
       </select></label>
       <button type="reset">Reset</button>
     </form>
-    <section class="card" aria-labelledby="compare-heading">
-      <h2 id="compare-heading">Cost per operating hour</h2>
-      <div class="comparison">
-        <div>
-          <svg id="policy-comparison" role="img" aria-label="Age and block replacement costs per operating hour over the same planned interval range"></svg>
-          <p class="key"><span class="age">━ Age policy</span><span class="block">╌ Block policy</span><span class="small">– – Run-to-failure</span><span><b class="age">★</b> Age minimum</span><span><b class="block">◇</b> Block minimum</span></p>
+    <div class="results">
+      <section class="card" aria-labelledby="compare-heading">
+        <h2 id="compare-heading">Cost per operating hour</h2>
+        <div class="comparison">
+          <div>
+            <svg id="policy-comparison" role="img" aria-label="Age and block replacement costs per operating hour over the same planned interval range"></svg>
+            <p class="key"><span class="age">━ Age policy</span><span class="block">╌ Block policy</span><span>– – Run-to-failure</span><span><b class="age">★</b> Age minimum</span><span><b class="block">◇</b> Block minimum</span></p>
+          </div>
+          <div>
+            <table class="compare-table">
+              <caption id="compare-selection"></caption>
+              <thead><tr><th scope="col">Measure</th><th class="age" scope="col">Age</th><th class="block" scope="col">Block</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Mean actual cycle</th><td id="compare-age-time"></td><td id="compare-block-time"></td></tr>
+                <tr><th scope="row">Expected failures per cycle</th><td id="compare-age-failures"></td><td id="compare-block-failures"></td></tr>
+                <tr><th scope="row">Expected cost per cycle</th><td id="compare-age-cost"></td><td id="compare-block-cost"></td></tr>
+                <tr><th scope="row">Cost per operating hour</th><td id="compare-age-rate"></td><td id="compare-block-rate"></td></tr>
+                <tr><th scope="row">Best finite timing in view</th><td id="compare-age-best"></td><td id="compare-block-best"></td></tr>
+              </tbody>
+            </table>
+            <div class="reading small">
+              <p id="compare-selected" role="status"></p>
+              <p id="compare-best"></p>
+            </div>
+            <p class="small" id="compare-baseline"></p>
+            <p class="small" id="plot-window" role="status"></p>
+            <p class="small">Divide each policy’s expected cost per cycle by its own mean cycle time to get the long-run cost per operating hour.</p>
+            <p class="small">Finite minima use 0.025 h steps. If a minimum is at a plot limit, try another range. Block failures use a 0.005 h renewal grid, with an exact result for the unshifted exponential case.</p>
+          </div>
         </div>
-        <div>
-          <table class="compare-table">
-            <caption id="compare-selection"></caption>
-            <thead><tr><th scope="col">Measure</th><th class="age" scope="col">Age</th><th class="block" scope="col">Block</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Mean actual cycle</th><td id="compare-age-time"></td><td id="compare-block-time"></td></tr>
-              <tr><th scope="row">Expected cost per cycle</th><td id="compare-age-cost"></td><td id="compare-block-cost"></td></tr>
-              <tr><th scope="row">Cost per hour</th><td id="compare-age-rate"></td><td id="compare-block-rate"></td></tr>
-              <tr><th scope="row">Best finite timing in view</th><td id="compare-age-best"></td><td id="compare-block-best"></td></tr>
-            </tbody>
-          </table>
-          <p class="small" id="compare-baseline"></p>
-          <p class="small" id="plot-window" role="status"></p>
-          <p class="small">The minima compare finite intervals in 0.025 h steps. Block failure counts use a 0.005 h renewal grid.</p>
+      </section>
+      <section aria-labelledby="components-heading">
+        <div class="plot-heading">
+          <h2 id="components-heading">What drives the cost difference?</h2>
+          <label class="unit-control" for="breakdown-units">Cost breakdown
+            <select id="breakdown-units" name="breakdown-units" form="inputs">
+              <option value="hour">Per operating hour</option><option value="cycle">Per cycle</option>
+            </select>
+          </label>
+          <p class="key"><span class="age">━ Age policy</span><span class="block">╌ Block policy</span></p>
         </div>
-      </div>
-      <div class="notes">
-        <p>An age cycle ends at failure or at the planned age. A block ends at its scheduled change, even if a failed part was replaced during the block.</p>
-        <p class="small"><strong>Try it.</strong> Before changing β, predict which policy will cost less at the same planned interval. Then compare each policy at its own minimum.</p>
-      </div>
-    </section>
+        <div class="plot-grid policy-grid">
+          <div class="card chart">
+            <h3>Mean actual cycle time</h3>
+            <svg id="cycle-time-plot" role="img" aria-label="Mean operating time per cycle for age and block replacement"></svg>
+            <p class="small">The age cycle ends at failure or at the planned age. The block clock continues after a failure and ends at the scheduled change.</p>
+          </div>
+          <div class="card chart">
+            <h3>Expected total cost per cycle</h3>
+            <svg id="cycle-cost-plot" role="img" aria-label="Expected total replacement cost per cycle for both policies"></svg>
+            <p class="small">An age cycle pays for one change. A block pays for its scheduled change plus any failure changes during the block.</p>
+          </div>
+          <div class="card chart">
+            <h3 id="scheduled-cost-heading">Scheduled replacement cost per hour</h3>
+            <svg id="scheduled-rate-plot" role="img" aria-label="Hourly scheduled replacement cost for both policies"></svg>
+            <p class="small">Age pays the scheduled charge when the part survives to the planned age. Block pays it at the end of every block.</p>
+          </div>
+          <div class="card chart">
+            <h3 id="failure-cost-heading">Failure replacement cost per hour</h3>
+            <svg id="failure-rate-plot" role="img" aria-label="Hourly failure replacement cost for both policies"></svg>
+            <p class="small">Age pays at most one failure charge per cycle. Block can pay several. Add the scheduled and failure contributions to get the total.</p>
+          </div>
+        </div>
+      </section>
+      <section aria-labelledby="weibull-heading">
+        <div class="plot-heading">
+          <h2 id="weibull-heading">Weibull lifetime and failure behavior</h2>
+        </div>
+        <p class="small lifetime-summary">Mean time to failure <strong id="weibull-mean"></strong> · Reliability at the selected age <strong id="weibull-reliability"></strong> · Hazard at the selected age <strong id="weibull-hazard"></strong></p>
+        <p class="small" id="weibull-note"></p>
+        <div class="plot-grid lifetime-grid">
+          <div class="card chart">
+            <h3>Lifetime density</h3>
+            <svg id="density-plot" role="img" aria-label="Weibull probability density of a new part’s lifetime"></svg>
+          </div>
+          <div class="card chart">
+            <h3>Reliability of a new part</h3>
+            <svg id="reliability-plot" role="img" aria-label="Probability that a new part survives to each age"></svg>
+          </div>
+          <div class="card chart">
+            <h3>Hazard of a surviving part</h3>
+            <svg id="hazard-plot" role="img" aria-label="Instantaneous failure rate among parts still running at each age"></svg>
+          </div>
+        </div>
+        <div class="notes">
+          <p class="small"><strong>Try it.</strong> Set γ to zero and move β below, to, and above 1. Compare the hazard and failure-cost curves. Does your choice at the same interval agree with your choice after optimizing each policy?</p>
+        </div>
+      </section>
+    </div>
   </div>
 </main>
 <script>
@@ -177,6 +251,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
   const left = 61, right = 339, top = 10, bottom = 149;
   const x = v => left + (right - left) * (v - start) / (end - start);
   const y = v => bottom - (bottom - top) * (v - min) / (max - min);
+  const tickText = v => percent ? number(100 * v, 0) + '%' : Math.abs(v) >= 10000 ? v.toExponential(1) : number(v, 2);
   const points = values => values.filter(([, v]) => Number.isFinite(v)).map(([age, v]) => x(age) + ',' + y(v)).join(' ');
   const svg = byId(id);
   const probeInView = probe >= start && probe <= end;
@@ -185,7 +260,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     '<defs><clipPath id="' + id + '-clip"><rect x="' + left + '" y="' + top + '" width="' + (right - left) + '" height="' + (bottom - top) + '"/></clipPath></defs>' +
     sample(min, max, 5, v => v).map(([v]) =>
       '<path d="M' + left + ' ' + y(v) + 'H' + right + '" stroke="#dce5f0"/>' +
-      '<text x="' + (left - 7) + '" y="' + y(v) + '" text-anchor="end" dominant-baseline="middle">' + (percent ? number(100 * v, 0) + '%' : number(v, 2)) + '</text>'
+      '<text x="' + (left - 7) + '" y="' + y(v) + '" text-anchor="end" dominant-baseline="middle">' + tickText(v) + '</text>'
     ).join('') +
     [start, end / 3, 2 * end / 3, end].map(v => '<text x="' + x(v) + '" y="166" text-anchor="middle">' + number(v, 1 + Number(v === .25)) + '</text>').join('') +
     '<path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right + '" fill="none" stroke="#526783"/>' +
@@ -233,35 +308,104 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     return { age, cost };
   }
 
-  function comparePolicies(settings, life, cycleCost, age, start, end, run) {
-    const counts = blockFailureCounts(settings, life, Math.max(age, end));
-    const blockCost = t => settings.planned + settings.failed * counts[Math.round(t / renewalStep)];
-    const blockRate = t => blockCost(t) / t;
-    const ageRate = t => cycleCost(t) / life.duration(t);
+  function cycleSummary(time, scheduled, failures, failureCharge) {
+    const failureCost = failureCharge * failures;
+    const cost = scheduled + failureCost;
+    return {time, failures, cost, scheduled, failureCost, rate: cost / time, scheduledRate: scheduled / time, failureRate: failureCost / time};
+  }
+
+  function plotPolicyMetric(id, points, selection, metric, options) {
+    const ageValues = points.map(([t, values]) => [t, values.age[metric]]);
+    const blockValues = points.map(([t, values]) => [t, values.block[metric]]);
+    const curves = [[ageValues, 'blue'], [blockValues, 'orange', '7 4']];
+    const max = 1.08 * Math.max(.01, ...curves.flatMap(([values]) => values.map(([, value]) => value)));
+    plot(id, { ...options, max, curves, dots: [[selection.age[metric], 'blue'], [selection.block[metric], 'orange']] });
+  }
+
+  function comparePolicies(settings, life, age, start, end) {
+    const { beta, eta, gamma, planned, failed } = settings;
+    const run = failed / life.mean;
+    const exponential = beta === 1 && gamma === 0;
+    const counts = exponential ? null : blockFailureCounts(settings, life, Math.max(age, end));
+    const compareAt = t => ({
+      age: cycleSummary(life.duration(t), planned * life.survival(t), life.failure(t), failed),
+      block: cycleSummary(t, planned, exponential ? t / eta : counts[Math.round(t / renewalStep)], failed)
+    });
     const candidates = Math.round((end - start) / timingStep) + 1;
-    const ageRates = sample(start, end, candidates, ageRate);
-    const blockRates = sample(start, end, candidates, blockRate);
+    const points = sample(start, end, candidates, compareAt);
+    const selected = compareAt(age);
+    const ageRates = points.map(([t, values]) => [t, values.age.rate]);
+    const blockRates = points.map(([t, values]) => [t, values.block.rate]);
     const ageBest = lowestVisibleRate(ageRates);
     const blockBest = lowestVisibleRate(blockRates);
     const describe = best => ageText(best.age) + ' at ' + rate(best.cost);
     const maxRate = 1.08 * Math.max(1, run, ...ageRates.map(([, v]) => v), ...blockRates.map(([, v]) => v));
-
+    const common = { start, end, probe: age, horizontal: 'Planned interval tₚ (h)' };
     plot('policy-comparison', {
-      start, end, max: maxRate, probe: age, label: 'Cost ($/h)', horizontal: 'Planned interval tₚ (h)',
+      ...common, max: maxRate, label: 'Cost ($/h)',
       curves: [[[[start, run], [end, run]], 'muted', '9 4'], [ageRates, 'blue'], [blockRates, 'orange', '7 4']],
-      dots: [[ageRate(age), 'blue'], [blockRate(age), 'orange']],
+      dots: [[selected.age.rate, 'blue'], [selected.block.rate, 'orange']],
       stars: [{ ...blockBest, color: 'orange', glyph: '◇', size: 30 }, { ...ageBest, color: 'blue', size: 14 }]
     });
+    plotPolicyMetric('cycle-time-plot', points, selected, 'time', { ...common, label: 'Cycle time (h)' });
+    plotPolicyMetric('cycle-cost-plot', points, selected, 'cost', { ...common, label: 'Cost ($/cycle)' });
+    const perCycle = byId('breakdown-units').value === 'cycle';
+    const unit = perCycle ? 'cycle' : 'hour';
+    const breakdown = { ...common, label: perCycle ? 'Cost ($/cycle)' : 'Cost ($/h)' };
+    for (const [kind, metric] of [['scheduled', perCycle ? 'scheduled' : 'scheduledRate'], ['failure', perCycle ? 'failureCost' : 'failureRate']]) {
+      const name = kind === 'scheduled' ? 'Scheduled' : 'Failure';
+      const title = name + ' replacement cost per ' + unit;
+      const plotId = kind + '-rate-plot';
+      show(kind + '-cost-heading', title);
+      byId(plotId).setAttribute('aria-label', title + ' for both policies');
+      plotPolicyMetric(plotId, points, selected, metric, breakdown);
+    }
+
     show('compare-selection', 'At a planned interval of ' + ageText(age));
-    show('compare-age-time', ageText(life.duration(age)));
-    show('compare-block-time', ageText(age));
-    show('compare-age-cost', money(cycleCost(age)));
-    show('compare-block-cost', money(blockCost(age)));
-    show('compare-age-rate', rate(ageRate(age)));
-    show('compare-block-rate', rate(blockRate(age)));
+    for (const [policy, result] of Object.entries(selected)) {
+      show('compare-' + policy + '-time', ageText(result.time));
+      show('compare-' + policy + '-failures', number(result.failures, 4));
+      show('compare-' + policy + '-cost', money(result.cost));
+      show('compare-' + policy + '-rate', rate(result.rate));
+    }
     show('compare-age-best', describe(ageBest));
     show('compare-block-best', describe(blockBest));
     show('compare-baseline', 'Run-to-failure benchmark for both policies ' + rate(run) + '.');
+    const { age: ageCycle, block: blockCycle } = selected;
+    const sameRate = rate(ageCycle.rate) === rate(blockCycle.rate);
+    const lowerPolicy = ageCycle.rate < blockCycle.rate ? 'Age' : 'Block';
+    show('compare-selected', sameRate
+      ? 'At this interval, the two rates agree to the nearest cent.'
+      : 'At this interval, ' + lowerPolicy.toLowerCase() + ' replacement costs less per hour.');
+    const lowest = rate(Math.min(ageBest.cost, blockBest.cost, run));
+    const choices = [[ageBest.cost, 'age replacement'], [blockBest.cost, 'block replacement'], [run, 'run-to-failure']];
+    const winners = choices.filter(([cost]) => rate(cost) === lowest).map(([, label]) => label);
+    show('compare-best', 'The lowest displayed hourly rate is ' + lowest + ' with ' + winners.join(' or ') + '.');
+  }
+
+  function plotWeibull({ beta, eta, gamma }, life, age, end) {
+    const density = u => life.hazard(u) * life.survival(u);
+    const clippedStart = beta < 1 ? gamma + .01 * eta : gamma;
+    const aboveGamma = fn => sample(clippedStart, end, 181, fn);
+    const zeroBeforeGamma = color => gamma > 0 ? [[[[0, 0], [gamma, 0]], color]] : [];
+    const densityValues = aboveGamma(density);
+    const hazardValues = aboveGamma(life.hazard);
+    const upper = values => 1.08 * Math.max(.1, ...values.map(([, value]) => value));
+    const common = { end, probe: age, horizontal: 'Part age u (h)' };
+    plot('density-plot', { ...common, max: upper(densityValues), label: 'Density (per h)',
+      curves: [...zeroBeforeGamma('blue'), [densityValues, 'blue']], dots: [[density(age), 'blue']] });
+    plot('reliability-plot', { ...common, max: 1, percent: true, label: 'Reliability',
+      curves: [[sample(0, end, 241, life.survival), 'green']], dots: [[life.survival(age), 'green']] });
+    plot('hazard-plot', { ...common, max: upper(hazardValues), label: 'Hazard (per h)',
+      curves: [...zeroBeforeGamma('purple'), [hazardValues, 'purple']], dots: [[life.hazard(age), 'purple']] });
+    show('weibull-mean', ageText(life.mean));
+    show('weibull-reliability', number(life.survival(age) * 100, 2) + '%');
+    const hazard = life.hazard(age);
+    show('weibull-hazard', Number.isFinite(hazard) ? number(hazard) + '/h' : 'unbounded just above γ');
+    show('weibull-note', beta < 1
+      ? 'With β below 1, hazard decreases after γ. Because density and hazard are unbounded just after γ, the plotted curves begin slightly after γ.'
+      : beta === 1 ? 'With β equal to 1, the hazard is constant from γ onward.'
+        : 'With β above 1, the hazard increases after γ.');
   }
 
   function update() {
@@ -271,10 +415,11 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     };
     const age = read('age');
     const end = Number(byId('plot-end').value);
-    const { life, cycleCost } = agePolicyModel(settings);
+    const life = weibull(settings.beta, settings.eta, settings.gamma);
     showPolicyInputs();
     show('plot-window', age > end ? 'The selected interval is beyond the plot range. Choose a wider range to see it.' : '');
-    comparePolicies(settings, life, cycleCost, age, .25, end, settings.failed / life.mean);
+    comparePolicies(settings, life, age, .25, end);
+    plotWeibull(settings, life, age, end);
   }
 
   let frame;
@@ -284,5 +429,6 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
   }
   byId('inputs').addEventListener('input', queueUpdate);
   byId('inputs').addEventListener('reset', queueUpdate);
+  byId('breakdown-units').addEventListener('input', queueUpdate);
   update();
 </script>

@@ -204,6 +204,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
   const left = 61, right = 339, top = 10, bottom = 149;
   const x = v => left + (right - left) * (v - start) / (end - start);
   const y = v => bottom - (bottom - top) * (v - min) / (max - min);
+  const tickText = v => percent ? number(100 * v, 0) + '%' : Math.abs(v) >= 10000 ? v.toExponential(1) : number(v, 2);
   const points = values => values.filter(([, v]) => Number.isFinite(v)).map(([age, v]) => x(age) + ',' + y(v)).join(' ');
   const svg = byId(id);
   const probeInView = probe >= start && probe <= end;
@@ -212,7 +213,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     '<defs><clipPath id="' + id + '-clip"><rect x="' + left + '" y="' + top + '" width="' + (right - left) + '" height="' + (bottom - top) + '"/></clipPath></defs>' +
     sample(min, max, 5, v => v).map(([v]) =>
       '<path d="M' + left + ' ' + y(v) + 'H' + right + '" stroke="#dce5f0"/>' +
-      '<text x="' + (left - 7) + '" y="' + y(v) + '" text-anchor="end" dominant-baseline="middle">' + (percent ? number(100 * v, 0) + '%' : number(v, 2)) + '</text>'
+      '<text x="' + (left - 7) + '" y="' + y(v) + '" text-anchor="end" dominant-baseline="middle">' + tickText(v) + '</text>'
     ).join('') +
     [start, end / 3, 2 * end / 3, end].map(v => '<text x="' + x(v) + '" y="166" text-anchor="middle">' + number(v, 1 + Number(v === .25)) + '</text>').join('') +
     '<path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right + '" fill="none" stroke="#526783"/>' +
