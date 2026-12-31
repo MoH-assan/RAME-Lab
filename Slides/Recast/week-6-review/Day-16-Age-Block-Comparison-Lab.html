@@ -136,6 +136,7 @@
           <div class="chart">
             <h3>Probability a cycle ends with a scheduled change</h3>
             <svg id="scheduled-probability-plot" role="img" aria-label="Probability of a scheduled change per cycle for both age and block replacement"></svg>
+            <p class="key">At the selected interval <strong class="age">Age <span id="age-scheduled-probability"></span></strong> <strong class="block">Block <span id="block-scheduled-probability"></span></strong></p>
             <p class="small">Under age replacement, this is the probability <i>R</i>(<i>t</i><sub>p</sub>) that a part survives to its booking. Under block replacement, the booking ends every block, even if parts failed earlier.</p>
           </div>
           <div class="chart">
@@ -145,7 +146,7 @@
           </div>
         </div>
         <div class="notes small">
-          <p>To estimate mean part age under block replacement, the lab works up from zero in steps of 0.005 h. It adds the full block age weighted by the chance of no failure, then adds the mean for each shorter time left weighted by the probability of a first failure in that step. Each first failure is rounded up to the end of its step. For an unshifted exponential lifetime, the exact mean is η[1 − <i>R</i>(<i>t</i><sub>p</sub>)]. <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=29">See the grid calculation on slide 29</a>.</p>
+          <p>To estimate mean part age under block replacement, the lab works up from zero in steps of 0.005 h. It adds the full block age weighted by the chance of no failure, then adds the mean for each shorter time left weighted by the probability of a first failure in that step. Each first failure is rounded up to the end of its step. For an unshifted exponential lifetime, the exact mean is η[1 − <i>R</i>(<i>t</i><sub>p</sub>)]. <a href="Week-6-Day-16-Optional-Scheduled-Replacement-Age.pdf">Optional slide with the grid calculation</a>.</p>
         </div>
       </section>
       <section aria-labelledby="components-heading">
@@ -403,8 +404,10 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
 
     show('compare-selection', 'At a planned interval of ' + ageText(age));
     for (const [policy, result] of Object.entries(selected)) {
+      const probability = number(100 * result.scheduledProbability, 2) + '%';
       show('compare-' + policy + '-time', ageText(result.time));
-      show('compare-' + policy + '-scheduled-probability', number(100 * result.scheduledProbability, 2) + '%');
+      show('compare-' + policy + '-scheduled-probability', probability);
+      show(policy + '-scheduled-probability', probability);
       show('compare-' + policy + '-scheduled-age', ageText(result.scheduledAge));
       show('compare-' + policy + '-failures', number(result.failures, 4));
       show('compare-' + policy + '-cost', money(result.cost));
