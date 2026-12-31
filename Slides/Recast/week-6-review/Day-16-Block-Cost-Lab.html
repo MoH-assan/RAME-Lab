@@ -43,7 +43,10 @@
   .key .operating::before{border-color:var(--green);border-top-style:dashed}
   .map-gallery,.plot-notes{grid-column:1/-1;scroll-margin-top:1rem}
   .map-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem 1rem;margin-bottom:.45rem}
-  .map-heading h2,.map-heading .scale{margin:0}
+  .map-heading h2,.map-heading .scale,.map-marks{margin:0}
+  .map-marks{display:flex;flex-wrap:wrap;gap:.15rem .8rem}
+  .map-marks span{display:inline-flex;align-items:center;gap:.25rem}
+  .map-marks b{color:#27344e;font-size:1.05em;line-height:1}
   .map-reading{display:block;min-height:2.5em}
   .scale{display:flex;flex-wrap:wrap;gap:.25rem .8rem}
   .plot-notes{display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem}
@@ -119,6 +122,10 @@
         <div class="map-heading">
           <h2 id="map-gallery-title">Least-cost block length by input pair</h2>
           <p class="scale small"></p>
+          <p class="map-marks small">
+            <span><b aria-hidden="true">+</b> Current sliders</span>
+            <span><b aria-hidden="true">□</b> Inspected cell</span>
+          </p>
         </div>
         <div class="map-grid" id="map-grid">
           <section class="card plot-card" id="optimal-block" aria-labelledby="opt-title">
@@ -145,7 +152,7 @@
         <section class="card" aria-labelledby="map-details-title">
           <h2 id="map-details-title">How to read the maps</h2>
           <p id="current-optimum" class="small"></p>
-          <p class="small">Each map varies two inputs and holds the others at their slider values. The cross marks the current inputs.</p>
+          <p class="small">Each map varies two inputs and holds the others at their slider values. Hover, tap or use the arrow keys on a focused map to inspect a cell.</p>
           <p class="small">Each cell searches 0.25 to 6 h in 0.025 h steps. A minimum at either end can point to a better block length outside the search range.</p>
           <p class="small">Changes are instantaneous here. The deterministic availability calculation includes replacement downtime.</p>
         </section>
@@ -294,7 +301,7 @@
       ${ticks.map(i => `<text x="${columnX(i)+cellWidth/2}" y="${mapBottom+19}" text-anchor="middle">${number(xs[i])}</text>
         <text x="${mapLeft-8}" y="${rowY(i)+cellHeight/2}" text-anchor="end" dominant-baseline="middle">${number(ys[i])}</text>`).join("")}
       <rect x="${mapLeft}" y="${mapTop}" width="${mapRight-mapLeft}" height="${mapBottom-mapTop}" fill="none" stroke="#526783" pointer-events="none"/>
-      <rect data-cursor width="${cellWidth}" height="${cellHeight}" fill="none" stroke="#27344e" stroke-width="2" pointer-events="none"/>
+      <rect data-cursor visibility="hidden" width="${cellWidth}" height="${cellHeight}" fill="none" stroke="#27344e" stroke-width="2" pointer-events="none"/>
       <g data-cross pointer-events="none">
         <path d="M-5 0h10 M0 -5v10" stroke="#fff" stroke-width="4"/>
         <path d="M-5 0h10 M0 -5v10" stroke="#192b44" stroke-width="1.75"/>
@@ -305,9 +312,19 @@
     const cursor = chart.querySelector("[data-cursor]");
     const view = {
       x, y, xs, ys, rects: chart.querySelectorAll("[data-cell]"), cross: chart.querySelector("[data-cross]"),
-      select(index, inspect = true) {
-        view.cellIndex = index;
-        if (inspect) view.inspectedCell = index;
+      inspect(index) {
+        if (view.inspectedCell === index) return;
+        view.inspectedCell = index;
+        view.renderReading();
+      },
+      renderReading() {
+        const index = view.inspectedCell;
+        if (index === undefined) {
+          cursor.setAttribute("visibility", "hidden");
+          reading.textContent = `${axisLabel(x)} ${number(view.currentX)}, ${axisLabel(y)} ${number(view.currentY)} → ${outcome(view.currentBest)}.`;
+          return;
+        }
+        cursor.setAttribute("visibility", "visible");
         const col = index % mapPoints, row = Math.floor(index / mapPoints);
         cursor.setAttribute("x", columnX(col));
         cursor.setAttribute("y", rowY(row));
@@ -317,20 +334,28 @@
     };
 
     const inspect = event => {
+      if (!view.cells) return;
       const cell = event.target.closest("[data-cell]");
-      if (cell && view.cells) view.select(Number(cell.dataset.cell));
+      view.inspect(cell ? Number(cell.dataset.cell) : undefined);
     };
-    chart.onpointermove = inspect;
+    chart.onpointermove = event => {
+      if (event.pointerType !== "touch") inspect(event);
+    };
+    chart.onpointerleave = event => {
+      if (event.pointerType !== "touch") view.inspect();
+    };
     chart.onclick = inspect;
+    chart.onblur = () => view.inspect();
     chart.onkeydown = event => {
       const moves = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,1], ArrowDown:[0,-1]};
       if (!Object.hasOwn(moves,event.key) || !view.cells) return;
       event.preventDefault();
       const [dx,dy] = moves[event.key];
       const clip = index => Math.max(0,Math.min(mapPoints-1,index));
-      const col = clip(view.cellIndex % mapPoints + dx);
-      const row = clip(Math.floor(view.cellIndex / mapPoints) + dy);
-      view.select(row * mapPoints + col);
+      const origin = view.inspectedCell ?? view.currentCell;
+      const col = clip(origin % mapPoints + dx);
+      const row = clip(Math.floor(origin / mapPoints) + dy);
+      view.inspect(row * mapPoints + col);
     };
     return view;
   }
@@ -349,7 +374,7 @@
     mapViews.push(viewMap(pair, card.querySelector("svg"), card.querySelector("output")));
   }
 
-  function updateMaps(settings) {
+  function updateMaps(settings, best) {
     const changed = Object.keys(settings).filter(key => settings[key] !== lastMapSettings?.[key]);
     if (!changed.length) return;
     for (const view of mapViews) {
@@ -361,7 +386,11 @@
       const xIndex = gridIndex(settings[x], xs), yIndex = gridIndex(settings[y], ys);
       view.cross.setAttribute("transform", `translate(${columnX(xIndex)+cellWidth/2} ${rowY(yIndex)+cellHeight/2})`);
       view.base = settings.base;
-      view.select(view.inspectedCell ?? Math.round(yIndex)*mapPoints + Math.round(xIndex), false);
+      view.currentX = settings[x];
+      view.currentY = settings[y];
+      view.currentBest = best;
+      view.currentCell = Math.round(yIndex)*mapPoints + Math.round(xIndex);
+      view.renderReading();
     }
     lastMapSettings = settings;
   }
@@ -420,7 +449,7 @@
         ...(operatingActive ? [{n:operating(t),color:"green"}] : [])]
     });
     show("current-optimum", `Current slider settings → ${outcome(best)}.`);
-    updateMaps(settings);
+    updateMaps(settings, best);
     const survival = lifetime.reliability(t);
     plot("reliability", {maximum:1, horizontal:"Part age (h)", vertical:"Reliability", probe:t, percent:true,
       lines:[{points:sample(0,range,160,lifetime.reliability),color:"green"}],markers:[{n:survival,color:"green"}]});
