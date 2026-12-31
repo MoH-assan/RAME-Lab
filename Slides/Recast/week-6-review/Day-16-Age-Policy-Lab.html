@@ -13,7 +13,7 @@
   h1{font-size:clamp(1.7rem,3vw,2.3rem)}
   h2{font-size:1.05rem}
   sub,sup{line-height:0}
-  .layout,.charts{display:grid;gap:.7rem;min-width:0}
+  .layout,.charts,.map-grid{display:grid;gap:.7rem;min-width:0}
   .layout{align-items:start;margin-top:.8rem}
   .card{min-width:0;padding:.7rem .85rem;background:white;border:1px solid var(--line);border-radius:.65rem}
   fieldset{border:0;padding:0;margin:0 0 .85rem;min-width:0}
@@ -33,14 +33,23 @@
   dd{font-variant-numeric:tabular-nums}
   .chart{padding:.55rem .7rem}
   .chart h2{margin-bottom:0}
+  .map-heading,.map-scale{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .65rem}
+  .map-heading{margin:.85rem 0 .4rem;scroll-margin-top:1rem}
+  .map-heading h2,.map-heading p{margin:0}
+  .map-scale span{display:inline-flex;align-items:center;gap:.22rem}
+  .map-scale i{width:.75rem;height:.75rem;border:1px solid #687789;border-radius:2px}
+  .map-card h3{color:#183c71;font-size:.91rem;margin:0}
+  .map-card output{display:block;min-height:2.8em}
+  .map-jump{margin-left:.5rem;font-size:.83rem;color:var(--blue)}
   @media(min-width:48rem){
     .layout{grid-template-columns:clamp(14rem,18vw,17rem) minmax(0,1fr)}
     #inputs{position:sticky;top:.8rem;max-height:calc(100dvh - 1.6rem);overflow-y:auto}
   }
-  @media(min-width:65rem){.charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(min-width:65rem){.charts,.map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media(min-width:81rem){
-    .charts{grid-template-columns:repeat(3,minmax(0,1fr))}
-    .chart svg{max-height:clamp(9rem,calc((100dvh - 17rem)/2),17rem)}
+    .charts,.map-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .chart svg{max-height:clamp(9rem,calc((100dvh - 19rem)/2),16rem)}
+    .map-card svg{max-height:13.5rem}
   }
 </style>
 <main>
@@ -65,9 +74,9 @@
         <label for="failed"><span>After failure <i>C</i><sub>f</sub></span> <output id="failed-read" for="failed"></output></label>
         <input type="range" id="failed" min=".5" max="30" step=".25" value="10">
       </fieldset>
-      <label for="age"><span>Inspect age <i>t</i><sub>p</sub></span> <output id="age-read" for="age"></output></label>
+      <label for="age"><span>Planned age <i>t</i><sub>p</sub></span> <output id="age-read" for="age"></output></label>
       <input type="range" id="age" min=".25" max="24" step=".05" value="1.5">
-      <button type="reset">Reset</button>
+      <button type="reset">Reset</button><a class="map-jump" href="#policy-maps">Go to input maps</a>
     </form>
     <div>
       <section class="card" aria-label="Best policy and selected age">
@@ -76,7 +85,7 @@
           <div><dt>Survival <i>R</i></dt> <dd id="survival"></dd></div>
           <div><dt>Hazard <i>h</i></dt> <dd id="hazard-value"></dd></div>
           <div><dt>Mean cost <i>K</i></dt> <dd id="expected-cost"></dd></div>
-          <div><dt>Mean time <i>D</i></dt> <dd id="expected-time"></dd></div>
+          <div><dt>Mean actual cycle <i>D</i></dt> <dd id="expected-time"></dd></div>
           <div><dt>Cost rate <i>C</i><sub>A</sub></dt> <dd id="cost-rate"></dd></div>
           <div><dt>MTTF</dt> <dd id="mttf"></dd></div>
         </dl>
@@ -88,16 +97,34 @@
         <section class="card chart"><h2>Reliability of a new part</h2><svg id="reliability-plot" role="img" aria-label="Reliability as a function of part age, with the area up to the inspected replacement age shaded"></svg></section>
         <section class="card chart"><h2>Hazard of a surviving part</h2><svg id="hazard-plot" role="img" aria-label="Hazard as a function of part age"></svg></section>
         <section class="card chart"><h2>Expected cycle cost <i>K</i></h2><svg id="mean-cost-plot" role="img" aria-label="Expected replacement cost per cycle"></svg></section>
-        <section class="card chart"><h2>Expected operating time <i>D</i></h2><svg id="time-plot" role="img" aria-label="Expected operating time per cycle and mean time to failure"></svg></section>
+        <section class="card chart"><h2>Mean actual cycle time <i>D</i></h2><svg id="time-plot" role="img" aria-label="Mean actual cycle time versus planned age"></svg>
+          <p class="key"><span style="color:var(--green)">━ Mean actual cycle</span><span style="color:var(--muted)">– – MTTF</span><span style="color:var(--blue)">·· Planned age</span></p>
+        </section>
         <section class="card chart"><h2>Average and added cost rates</h2><svg id="balance-plot" role="img" aria-label="Average cost rate and hazard times the added cost of a failure"></svg>
           <p class="key"><span style="color:var(--blue)">━ Average <i>C</i><sub>A</sub></span><span style="color:var(--purple)">╌ Added (<i>C</i><sub>f</sub> − <i>C</i><sub>p</sub>)<i>h</i></span></p>
         </section>
       </div>
+      <section id="policy-maps" aria-labelledby="age-maps-title">
+        <div class="map-heading">
+          <h2 id="age-maps-title">Least-cost planned age <i>t</i><sub>p</sub><sup>★</sup></h2>
+          <p id="age-scale" class="map-scale small" aria-label="Planned age color scale"></p>
+          <p class="small">+ Current slider optimum · □ Inspected cell</p>
+        </div>
+        <div class="map-grid" id="age-map-grid"></div>
+      </section>
+      <section aria-labelledby="cost-maps-title">
+        <div class="map-heading">
+          <h2 id="cost-maps-title">Minimum cost rate <i>C</i><sub>A</sub><sup>★</sup> ($/h)</h2>
+          <p id="age-cost-scale" class="map-scale small" aria-label="Shared minimum cost color scale"></p>
+        </div>
+        <div class="map-grid" id="age-cost-map-grid"></div>
+      </section>
       <section class="card guide">
         <h2>Compare the two policies</h2>
         <p>Set γ to zero and try β below, at, and above 1. Can a scheduled change beat run-to-failure? Then increase γ and look for a minimum at the location threshold.</p>
         <p class="small">Dots mark the inspected age. The star marks a visible least-cost age <i>t</i><sub>p</sub><sup>★</sup>. The cost plots show ages from 0.25 h. For β &lt; 1, the hazard rises without bound as age approaches γ from above.</p>
-        <p class="small">The lab integrates reliability numerically for <i>D</i> and MTTF. It compares any smooth minimum, the threshold γ when positive, and run-to-failure. A smooth crossing can be solved numerically even when the lifetime model gives no explicit optimum formula.</p>
+        <p class="small">By the renewal reward theorem, the long-run rate is mean cost <i>K</i> divided by mean actual cycle time <i>D</i>. The planned age controls the policy. Early failures can shorten any actual cycle.</p>
+        <p class="small">Each map varies its two labelled inputs and holds the other sliders fixed. Hover, tap or use the arrow keys on a focused map to see the corresponding age and cost in both rows.</p>
       </section>
     </div>
   </div>
@@ -115,25 +142,37 @@
     return [age, fn(age)];
   });
 
+  const integratedShapes = new Map();
+  function integratedWeibull(beta) {
+    if (integratedShapes.has(beta)) return integratedShapes.get(beta);
+    // Use u = gamma + eta*s². The dimensionless integral depends only on beta.
+    const limit = 36 ** (1 / (2 * beta));
+    const intervals = Math.max(256, Math.ceil(limit / .018));
+    const step = limit / intervals;
+    const cumulative = new Float64Array(intervals + 1);
+    const integrand = s => 2 * s * Math.exp(-(s ** (2 * beta)));
+    const slice = (a, b) => (b - a) * (integrand(a) + 4 * integrand((a + b) / 2) + integrand(b)) / 6;
+    for (let i = 1; i <= intervals; i++) {
+      cumulative[i] = cumulative[i - 1] + slice((i - 1) * step, i * step);
+    }
+    const integral = s => {
+      if (s >= limit) return cumulative[intervals];
+      const index = Math.min(intervals - 1, Math.floor(s / step));
+      return cumulative[index] + slice(index * step, s);
+    };
+    integratedShapes.set(beta, integral);
+    return integral;
+  }
+
   function weibull(beta, eta, gamma) {
     const power = age => (Math.max(age - gamma, 0) / eta) ** beta;
     const survival = age => Math.exp(-power(age));
     const failure = age => -Math.expm1(-power(age));
     const hazard = age => age < gamma ? 0 : (beta / eta) * ((age - gamma) / eta) ** (beta - 1);
-    // Substitute u = gamma + eta * s^2. This smooths the Weibull curve near gamma.
-    const tailLimit = 36 ** (1 / (2 * beta));
+    const integral = integratedWeibull(beta);
     function duration(age) {
       if (age <= gamma) return age;
-      const limit = Math.min(tailLimit, Math.sqrt((age - gamma) / eta));
-      const panels = 384;
-      const step = limit / panels;
-      let area = 0;
-      for (let i = 1; i <= panels; i++) {
-        const s = step * i;
-        const weight = i === panels ? 1 : i % 2 ? 4 : 2;
-        area += weight * 2 * s * Math.exp(-(s ** (2 * beta)));
-      }
-      return gamma + eta * area * step / 3;
+      return gamma + eta * integral(Math.sqrt((age - gamma) / eta));
     }
     return { survival, failure, hazard, duration, mean: duration(Infinity) };
   }
@@ -167,7 +206,144 @@
     return { age, cost: cycleCost(age) / lifetime.duration(age), runCost: run.cost };
   }
 
-  function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fill, star, percent = false }) {
+  function evaluatePolicy({ beta, eta, gamma, planned, failed }) {
+    const life = weibull(beta, eta, gamma);
+    const cycleCost = age => planned + (failed - planned) * life.failure(age);
+    return {life, cycleCost, best: bestPolicy(beta, eta, gamma, planned, failed, life, cycleCost)};
+  }
+
+  function policyDescription(best) {
+    if (best.tieAge !== undefined) return best.flat
+      ? 'Ages from ' + ageText(best.tieAge) + ' onward tie with run-to-failure'
+      : 'Replace at ' + ageText(best.tieAge) + ' or run to failure (tie)';
+    return Number.isFinite(best.age) ? 'Replace at ' + ageText(best.age) : 'Run to failure';
+  }
+
+  const ageBands = [
+    [.5,'#e8f5fa','≤0.5 h'],[1,'#b8deed','>0.5–1 h'],[2,'#78bad7','>1–2 h'],
+    [4,'#3f8eb5','>2–4 h'],[8,'#296793','>4–8 h'],[Infinity,'#1d4876','>8 h']
+  ];
+  const runColor = '#d6d8de', tieColor = '#cbb5e4';
+  const costColors = ['#fff1d5','#fed49b','#fca767','#e87442','#bc4431','#7f2027'];
+  const mapLabels = { planned:'Scheduled cost Cₚ ($)', failed:'Failure cost C_f ($)', beta:'Shape β', eta:'Scale η (h)', gamma:'Location γ (h)' };
+  const mapPairs = [
+    {x:'planned',y:'failed',title:'Scheduled cost and failure cost'},
+    {x:'beta',y:'eta',title:'Shape β and scale η'},
+    {x:'gamma',y:'beta',title:'Location γ and shape β'}
+  ];
+  const cellsPerAxis = 13;
+  const gridLeft = 63, gridTop = 9, gridRight = 449, gridBottom = 145;
+  const cellWidth = (gridRight-gridLeft)/cellsPerAxis, cellHeight = (gridBottom-gridTop)/cellsPerAxis;
+  const cellX = j => gridLeft + j * cellWidth;
+  const cellY = j => gridBottom - (j+1) * cellHeight;
+  const axisSamples = key => sample(Number(byId(key).min),Number(byId(key).max),cellsPerAxis,n=>n).map(([n])=>n);
+  const sliderIndex = (n, values) => (cellsPerAxis-1)*(n-values[0])/(values.at(-1)-values[0]);
+  const swatch = (color, text) => `<span><i style="background:${color}"></i>${text}</span>`;
+  byId('age-scale').innerHTML = ageBands.map(([,color,text])=>swatch(color,text)).join('')
+    + swatch(runColor,'Run-to-failure') + swatch(tieColor,'Tied policies');
+
+  function makeMap(pair, metric, grid) {
+    const id = `${metric}-${pair.x}-${pair.y}`;
+    const name = metric === 'age' ? 'Least-cost planned age' : 'Minimum cost rate';
+    const card = document.createElement('section');
+    card.className = 'card chart map-card';
+    card.innerHTML = `<h3>${pair.title}</h3>
+      <svg viewBox="0 0 465 195" role="img" tabindex="0" aria-label="${name} by ${mapLabels[pair.x]} and ${mapLabels[pair.y]}. Use arrow keys to inspect cells." aria-describedby="${id}-reading"></svg>
+      <output id="${id}-reading" class="small"></output>`;
+    grid.append(card);
+    const chart = card.querySelector('svg'), reading = card.querySelector('output');
+    const ticks = [0,3,6,9,12];
+    chart.innerHTML = `
+      ${pair.ys.flatMap((_,row)=>pair.xs.map((_,col)=>`<rect data-cell="${row*cellsPerAxis+col}"
+        x="${cellX(col)}" y="${cellY(row)}" width="${cellWidth+.05}" height="${cellHeight+.05}"/>`)).join('')}
+      ${ticks.map(i=>`<text x="${cellX(i)+cellWidth/2}" y="${gridBottom+18}" text-anchor="middle">${number(pair.xs[i],2)}</text>
+        <text x="${gridLeft-7}" y="${cellY(i)+cellHeight/2}" dominant-baseline="middle" text-anchor="end">${number(pair.ys[i],2)}</text>`).join('')}
+      <rect x="${gridLeft}" y="${gridTop}" width="${gridRight-gridLeft}" height="${gridBottom-gridTop}" fill="none" stroke="#526783" pointer-events="none"/>
+      <rect data-cursor visibility="hidden" width="${cellWidth}" height="${cellHeight}" fill="none" stroke="#27344e" stroke-width="2" pointer-events="none"/>
+      <g data-cross pointer-events="none"><path d="M-5 0h10 M0 -5v10" stroke="#fff" stroke-width="4"/>
+        <path d="M-5 0h10 M0 -5v10" stroke="#172943" stroke-width="1.75"/></g>
+      <text x="${(gridLeft+gridRight)/2}" y="188" text-anchor="middle">${mapLabels[pair.x]}</text>
+      <text transform="translate(15 ${(gridTop+gridBottom)/2}) rotate(-90)" text-anchor="middle">${mapLabels[pair.y]}</text>`;
+    const cursor = chart.querySelector('[data-cursor]');
+    const view = {
+      metric, cells:chart.querySelectorAll('[data-cell]'), cross:chart.querySelector('[data-cross]'),
+      renderReading() {
+        const index=pair.inspected;
+        if (index===undefined) {
+          cursor.setAttribute('visibility','hidden');
+          reading.textContent=policyDescription(pair.best)+' · '+rate(pair.best.cost);
+          return;
+        }
+        const col=index%cellsPerAxis, row=Math.floor(index/cellsPerAxis);
+        const result=pair.results[index];
+        cursor.setAttribute('visibility','visible');
+        cursor.setAttribute('x',cellX(col));
+        cursor.setAttribute('y',cellY(row));
+        reading.textContent=`${mapLabels[pair.x]} ${number(pair.xs[col],2)}, ${mapLabels[pair.y]} ${number(pair.ys[row],2)} → ${policyDescription(result)} · ${rate(result.cost)}`;
+      }
+    };
+    function inspect(index) {
+      if (!pair.results || pair.inspected===index) return;
+      pair.inspected=index;
+      for (const map of pair.views) map.renderReading();
+    }
+    const inspectTarget = event => {
+      const cell=event.target.closest('[data-cell]');
+      inspect(cell ? Number(cell.dataset.cell) : undefined);
+    };
+    chart.onpointermove = event => { if(event.pointerType!=='touch') inspectTarget(event); };
+    chart.onpointerleave = event => { if(event.pointerType!=='touch') inspect(); };
+    chart.onclick=inspectTarget;
+    chart.onblur=()=>inspect();
+    chart.onkeydown=event=>{
+      const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
+      if (!pair.results || !Object.hasOwn(moves,event.key)) return;
+      event.preventDefault();
+      const [dx,dy]=moves[event.key], start=pair.inspected ?? pair.currentCell;
+      const clip=i=>Math.min(cellsPerAxis-1,Math.max(0,i));
+      inspect(clip(Math.floor(start/cellsPerAxis)+dy)*cellsPerAxis+clip(start%cellsPerAxis+dx));
+    };
+    return view;
+  }
+
+  for (const pair of mapPairs) {
+    pair.xs=axisSamples(pair.x);
+    pair.ys=axisSamples(pair.y);
+    pair.views=[makeMap(pair,'age',byId('age-map-grid')),makeMap(pair,'cost',byId('age-cost-map-grid'))];
+  }
+
+  let lastMapSettings;
+  function updateMaps(settings,best) {
+    const changed=Object.keys(settings).filter(key=>settings[key]!==lastMapSettings?.[key]);
+    if (!changed.length) return;
+    for (const pair of mapPairs) {
+      const {x,y,xs,ys}=pair;
+      if (!pair.results || changed.some(key=>key!==x&&key!==y)) {
+        pair.results=ys.flatMap(b=>xs.map(a=>evaluatePolicy({...settings,[x]:a,[y]:b}).best));
+      }
+    }
+    const maxCost=Math.max(best.cost,...mapPairs.flatMap(pair=>pair.results.map(result=>result.cost)));
+    const bandWidth=Math.max(.5,Math.ceil(2*maxCost/costColors.length)/2);
+    byId('age-cost-scale').innerHTML=costColors.map((color,i)=>swatch(color,`${i?'>' : ''}${number(i*bandWidth)}–${number((i+1)*bandWidth)}`)).join('');
+    for (const pair of mapPairs) {
+      const xIndex=sliderIndex(settings[pair.x],pair.xs), yIndex=sliderIndex(settings[pair.y],pair.ys);
+      pair.currentCell=Math.round(yIndex)*cellsPerAxis+Math.round(xIndex);
+      pair.best=best;
+      for (const view of pair.views) {
+        view.cross.setAttribute('transform',`translate(${cellX(xIndex)+cellWidth/2} ${cellY(yIndex)+cellHeight/2})`);
+        view.cells.forEach((rect,i)=>{
+          const result=pair.results[i];
+          const band=Math.min(costColors.length-1,Math.max(0,Math.ceil((result.cost-1e-10)/bandWidth)-1));
+          const ageColor=result.tieAge!==undefined ? tieColor : !Number.isFinite(result.age) ? runColor : ageBands.find(([limit])=>result.age<=limit)[1];
+          rect.setAttribute('fill',view.metric==='cost'?costColors[band]:ageColor);
+        });
+        view.renderReading();
+      }
+    }
+    lastMapSettings=settings;
+  }
+
+  function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fill, star, percent = false, horizontal = 'Planned replacement age tₚ (h)' }) {
     const left = 61, right = 339, top = 10, bottom = 149;
     const x = v => left + (right - left) * (v - start) / (end - start);
     const y = v => bottom - (bottom - top) * (v - min) / (max - min);
@@ -182,7 +358,7 @@
       ).join('') +
       [start, end / 3, 2 * end / 3, end].map(v => '<text x="' + x(v) + '" y="166" text-anchor="middle">' + number(v, 1 + Number(v === .25)) + '</text>').join('') +
       '<path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right + '" fill="none" stroke="#526783"/>' +
-      '<text x="' + ((left + right) / 2) + '" y="188" text-anchor="middle">Part age / planned age (h)</text>' +
+      '<text x="' + ((left + right) / 2) + '" y="188" text-anchor="middle">' + horizontal + '</text>' +
       '<text transform="translate(13 80) rotate(-90)" text-anchor="middle">' + label + '</text>' +
       '<g clip-path="url(#' + id + '-clip)">' +
       (fill ? '<polygon points="' + x(0) + ',' + y(0) + ' ' + points(fill) + ' ' + x(probe) + ',' + y(0) + '" fill="var(--green)" opacity=".16"/>' : '') +
@@ -196,11 +372,10 @@
   function update() {
     const beta = read('beta'), eta = read('eta'), gamma = read('gamma');
     const planned = read('planned'), failed = read('failed'), age = read('age');
-    const life = weibull(beta, eta, gamma);
-    const cycleCost = t => planned * life.survival(t) + failed * life.failure(t);
+    const settings = {beta,eta,gamma,planned,failed};
+    const {life,cycleCost,best}=evaluatePolicy(settings);
     const average = t => cycleCost(t) / life.duration(t);
     const marginal = t => failed === planned ? 0 : (failed - planned) * life.hazard(t);
-    const best = bestPolicy(beta, eta, gamma, planned, failed, life, cycleCost);
     const end = Math.ceil(Math.max(6, gamma + 3 * eta, age + .25) / 3) * 3;
     const tpMin = .25, count = 127;
     const data = sample(tpMin, end, count, average);
@@ -223,14 +398,11 @@
     show('expected-time', ageText(life.duration(age)));
     show('cost-rate', rate(average(age)));
     show('mttf', ageText(life.mean));
-    const resultAge = best.age === Infinity ? 'Run to failure' : 'Replace at ' + ageText(best.age);
-    const tie = !best.tieAge ? '' : best.flat
-      ? ' or schedule any age from ' + ageText(best.tieAge) + ' onward (tie)'
-      : ' or replace at ' + ageText(best.tieAge) + ' (tie)';
     const outsidePlot = Number.isFinite(best.age) && (best.age < tpMin || best.age > end) ? ' · Best age is outside the plotted range.' : '.';
     const nearTie = best.runCost !== undefined && Math.abs(best.runCost - best.cost) < .005
       ? ' Same rounded rate as run-to-failure.' : '';
-    show('best', resultAge + tie + ' · ' + rate(best.cost) + outsidePlot + nearTie);
+    show('best', policyDescription(best) + ' · ' + rate(best.cost) + outsidePlot + nearTie);
+    updateMaps(settings,best);
 
     const scheduledRate = t => planned * life.survival(t) / life.duration(t);
     const failureRate = t => failed * life.failure(t) / life.duration(t);
@@ -238,15 +410,16 @@
       curves: [[data, 'blue'], [sample(tpMin, end, count, scheduledRate), 'orange', '7 4'],
         [sample(tpMin, end, count, failureRate), 'red', '2 4'], [[[tpMin, run], [end, run]], 'muted', '9 4']],
       dots: [[average(age), 'blue'], [scheduledRate(age), 'orange'], [failureRate(age), 'red']], star: best });
-    plot('reliability-plot', { end, max: 1, percent: true, probe: age, label: 'Survival',
+    plot('reliability-plot', { end, max: 1, percent: true, probe: age, label: 'Survival', horizontal:'Part age u (h)',
       curves: [[sample(0, end, count, life.survival), 'green']], fill: sample(0, age, count, life.survival),
       dots: [[life.survival(age), 'green']] });
-    plot('hazard-plot', { end, max: hazardMax, probe: age, label: 'Hazard (per h)',
+    plot('hazard-plot', { end, max: hazardMax, probe: age, label: 'Hazard (per h)', horizontal:'Part age u (h)',
       curves: [...beforeGamma, [hazardData, 'purple']], dots: [[rawHazard, 'purple']] });
     plot('mean-cost-plot', { end, max: 1.08 * Math.max(planned, failed), probe: age, label: 'Cost ($/cycle)',
       curves: [[sample(0, end, count, cycleCost), 'blue']], dots: [[cycleCost(age), 'blue']] });
     plot('time-plot', { end, max: life.mean * 1.08, probe: age, label: 'Time (h)',
-      curves: [[sample(0, end, count, life.duration), 'green'], [[[0, life.mean], [end, life.mean]], 'muted', '9 4']],
+      curves: [[sample(0, end, count, life.duration), 'green'], [[[0, life.mean], [end, life.mean]], 'muted', '9 4'],
+        [[[0,0],[end,end]],'blue','2 4']],
       dots: [[life.duration(age), 'green']] });
     const balancePoints = sample(Math.max(tpMin, hazardStart), end, count, marginal);
     const extreme = (failed - planned) * hazardMax;
@@ -262,6 +435,10 @@
     frame = requestAnimationFrame(update);
   }
   byId('inputs').addEventListener('input', queueUpdate);
-  byId('inputs').addEventListener('reset', queueUpdate);
+  byId('inputs').addEventListener('reset', () => {
+    for (const pair of mapPairs) pair.inspected=undefined;
+    lastMapSettings=undefined;
+    queueUpdate();
+  });
   update();
 </script>
