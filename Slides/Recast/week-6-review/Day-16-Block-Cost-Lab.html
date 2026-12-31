@@ -35,14 +35,15 @@
   .metric.scheduled output{color:var(--orange)}.metric.failure output{color:var(--red)}.metric.operating output{color:var(--green)}
   svg{display:block;width:100%;overflow:visible}
   svg text{font:15px system-ui,sans-serif;fill:var(--ink)}
-  .key{display:flex;flex-wrap:wrap;gap:.15rem .75rem;margin:0}
+  .key{display:flex;flex-wrap:wrap;gap:.15rem .6rem;margin:0}
   .key span{display:inline-flex;align-items:center;gap:.4rem}
-  .key span::before{content:"";width:1.35rem;border-top:3px solid var(--blue)}
+  .key span::before{content:"";width:1.2rem;border-top:3px solid var(--blue)}
   .key .scheduled::before{border-color:var(--orange);border-top-style:dashed}
   .key .failure::before{border-color:var(--red);border-top-style:dotted}
   .key .operating::before{border-color:var(--green);border-top-style:dashed}
-  .key .optimum::before{content:"★";width:auto;border:0;color:var(--purple)}
-  svg .optimum-label{fill:#4d2a71;font-size:14px;font-weight:700;paint-order:stroke fill;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+  .optimum-readout{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .4rem;margin:.25rem 0 0}
+  .optimum-readout b,.optimum-readout output{color:var(--purple)}
+  svg .optimum-star{fill:#4d2a71;font-size:20px;paint-order:stroke fill;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
   .map-gallery,.plot-notes{grid-column:1/-1;scroll-margin-top:1rem}
   .map-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem 1rem;margin-bottom:.45rem}
   .map-heading h2,.map-heading .scale,.map-marks{margin:0}
@@ -115,7 +116,8 @@
       <section class="card plot-card" aria-labelledby="cost-title">
         <h2 id="cost-title">Cost per operating hour</h2>
         <svg id="cost" viewBox="0 0 465 225" role="img" aria-label="Scheduled, failure, operating and total costs across calendar block lengths"></svg>
-        <p class="key small"><span>Total</span><span class="scheduled">Scheduled changes</span><span class="failure">Changes after failure</span><span id="operating-key" class="operating" hidden>Operating cost</span><span id="optimum-key" class="optimum">Least-cost point</span></p>
+        <p class="key small"><span>Total</span><span class="scheduled">Scheduled changes</span><span class="failure">Changes after failure</span><span id="operating-key" class="operating" hidden>Operating cost</span></p>
+        <p class="optimum-readout small"><b aria-hidden="true">★</b><span id="optimum-key">Least-cost point</span><output id="curve-optimum"></output></p>
       </section>
       <section class="card plot-card" aria-labelledby="reliability-title">
         <h2 id="reliability-title">Reliability of a new part</h2>
@@ -431,18 +433,8 @@
     const y = n => bottom - (bottom - top) * n / maximum;
     const xValues = [first, 2, 4, 6];
     const yValues = sample(0, maximum, 5, n => n).map(([n]) => n);
-    let optimumMark = "";
-    if (best) {
-      const markX = x(best.first), markY = y(best.best);
-      const toRight = markX < (left + right) / 2;
-      const labelX = markX + (toRight ? 12 : -12);
-      const labelY = markY < top + 35 ? markY + 14 : markY - 16;
-      optimumMark = `
-        <g data-optimum aria-hidden="true">
-          <text x="${markX}" y="${markY}" text-anchor="middle" dominant-baseline="central" class="optimum-label" style="font-size:20px">★</text>
-          <text x="${labelX}" y="${labelY}" text-anchor="${toRight ? "start" : "end"}" class="optimum-label">tₚ★ = ${number(best.first,3)} h<tspan x="${labelX}" dy="14">C★ = ${currency(best.best)}</tspan></text>
-        </g>`;
-    }
+    const optimumMark = best ? `<text data-optimum aria-hidden="true" x="${x(best.first)}" y="${y(best.best)}"
+      text-anchor="middle" dominant-baseline="central" class="optimum-star">★</text>` : "";
     byId(id).innerHTML = `
       ${yValues.map(n => `<line x1="${left}" x2="${right}" y1="${y(n)}" y2="${y(n)}" stroke="#dce5f0"/>
         <text x="${left - 8}" y="${y(n)}" text-anchor="end" dominant-baseline="middle">${percent ? number(100*n,0) + "%" : number(n)}</text>`).join("")}
@@ -478,6 +470,7 @@
     show("planned-rate", currency(scheduled(t))); show("failure-rate", currency(failure(t))); show("operating-rate", currency(operating(t))); show("total-rate", currency(total(t)));
     byId("operating-key").hidden = !operatingActive;
     show("optimum-key", best.ties === 1 ? "Least-cost point" : "First of the tied minima");
+    show("curve-optimum", `tₚ★ = ${number(best.first,3)} h · C★ = ${currency(best.best)}`);
     byId("cost").setAttribute("aria-label", `Calendar block cost curves. Least cost: ${outcome(best)}.`);
     show("count", `In a ${number(t)} h block, the estimated mean is ${number(countAt(t),4)} failure replacements.`);
     const totalPoints = sample(firstBlock, range, 231, total);
