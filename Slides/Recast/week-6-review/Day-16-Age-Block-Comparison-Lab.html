@@ -67,7 +67,7 @@
   <nav class="links small" aria-label="Related labs and slides">
     <a href="Day-16-Age-Policy-Lab.html">Age replacement lab</a>
     <a href="Day-16-Block-Cost-Lab.html">Block replacement lab</a>
-    <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=26">Related lecture slide</a>
+    <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=28">Related lecture slide</a>
   </nav>
   <div class="layout">
     <form id="inputs" class="card">
@@ -108,6 +108,7 @@
               <thead><tr><th scope="col">Measure</th><th class="age" scope="col">Age</th><th class="block" scope="col">Block</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Mean actual cycle</th><td id="compare-age-time"></td><td id="compare-block-time"></td></tr>
+                <tr><th scope="row">Mean part age at a scheduled change</th><td id="compare-age-scheduled-age"></td><td id="compare-block-scheduled-age"></td></tr>
                 <tr><th scope="row">Expected failures per cycle</th><td id="compare-age-failures"></td><td id="compare-block-failures"></td></tr>
                 <tr><th scope="row">Expected cost per cycle</th><td id="compare-age-cost"></td><td id="compare-block-cost"></td></tr>
                 <tr><th scope="row">Cost per operating hour</th><td id="compare-age-rate"></td><td id="compare-block-rate"></td></tr>
@@ -122,6 +123,21 @@
             <p class="small" id="plot-window" role="status"></p>
             <p class="small">Divide each policy’s expected cost per cycle by its own mean cycle time to get the long-run cost per operating hour.</p>
             <p class="small">Finite minima use 0.025 h steps. If a minimum is at a plot limit, try another range. Block failures use a 0.005 h renewal grid, with an exact result for the unshifted exponential case.</p>
+          </div>
+        </div>
+      </section>
+      <section class="card" id="scheduled-age" aria-labelledby="scheduled-age-heading">
+        <h2 id="scheduled-age-heading">Age of the part at a scheduled change</h2>
+        <div class="comparison">
+          <div class="chart">
+            <svg id="scheduled-age-plot" role="img" aria-label="Mean age of the part removed at a scheduled change versus the planned interval for age and block replacement"></svg>
+            <p class="key"><span class="age">━ Age policy</span><span class="block">╌ Block policy</span></p>
+          </div>
+          <div>
+            <p><strong>Age policy.</strong> A part that survives to a scheduled change has operated for the full planned interval <i>t</i><sub>p</sub>.</p>
+            <p><strong>Block policy.</strong> At the booking, the part is <i>t</i><sub>p</sub> old if there were no failures. After one or more failures, its age is the time since the most recent one.</p>
+            <p class="small">The block mean averages over all blocks, including blocks with no failures. On the renewal grid, count the full block age when there is no failure. After the first failure, start with a fresh part and look up the mean age for the shorter time left.</p>
+            <p class="small">The plot measures the age of the part removed at a scheduled change. The mean actual cycle measures time between policy renewals and includes early endings under age replacement.</p>
           </div>
         </div>
       </section>
@@ -282,25 +298,34 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
   const timingStep = .025;
   let blockModel;
 
-  function blockFailureCounts({ beta, eta, gamma }, life, end) {
+  function blockRenewalStats({ beta, eta, gamma }, life, end) {
     const key = [beta, eta, gamma].join(',');
     if (blockModel?.key !== key) {
       const length = Math.round(Number(byId('age').max) / renewalStep) + 1;
-      blockModel = { key, counts: new Float64Array(length), masses: new Float64Array(length), last: 0, cdf: 0 };
+      blockModel = {
+        key, counts: new Float64Array(length), ages: new Float64Array(length),
+        masses: new Float64Array(length), last: 0, cdf: 0
+      };
     }
-    const { counts, masses } = blockModel;
+    const { counts, ages, masses } = blockModel;
     const last = Math.round(end / renewalStep);
     for (let j = blockModel.last + 1; j <= last; j++) {
-      const cdf = life.failure(j * renewalStep);
+      const t = j * renewalStep;
+      const cdf = life.failure(t);
       masses[j] = cdf - blockModel.cdf;
       // Count the first failure, then weight the failures in the time that remains.
-      let expected = cdf;
-      for (let i = 1; i < j; i++) expected += masses[i] * counts[j - i];
-      counts[j] = expected;
+      let expectedFailures = cdf;
+      let expectedAge = t * life.survival(t);
+      for (let i = 1; i < j; i++) {
+        expectedFailures += masses[i] * counts[j - i];
+        expectedAge += masses[i] * ages[j - i];
+      }
+      counts[j] = expectedFailures;
+      ages[j] = expectedAge;
       blockModel.cdf = cdf;
     }
     blockModel.last = Math.max(blockModel.last, last);
-    return counts;
+    return blockModel;
   }
 
   function lowestVisibleRate(points) {
@@ -326,11 +351,16 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     const { beta, eta, gamma, planned, failed } = settings;
     const run = failed / life.mean;
     const exponential = beta === 1 && gamma === 0;
-    const counts = exponential ? null : blockFailureCounts(settings, life, Math.max(age, end));
-    const compareAt = t => ({
-      age: cycleSummary(life.duration(t), planned * life.survival(t), life.failure(t), failed),
-      block: cycleSummary(t, planned, exponential ? t / eta : counts[Math.round(t / renewalStep)], failed)
-    });
+    const block = exponential ? null : blockRenewalStats(settings, life, Math.max(age, end));
+    const compareAt = t => {
+      const step = Math.round(t / renewalStep);
+      const ageCycle = cycleSummary(life.duration(t), planned * life.survival(t), life.failure(t), failed);
+      const blockCycle = cycleSummary(t, planned, exponential ? t / eta : block.counts[step], failed);
+      return {
+        age: { ...ageCycle, scheduledAge: t },
+        block: { ...blockCycle, scheduledAge: exponential ? eta * life.failure(t) : block.ages[step] }
+      };
+    };
     const candidates = Math.round((end - start) / timingStep) + 1;
     const points = sample(start, end, candidates, compareAt);
     const selected = compareAt(age);
@@ -347,6 +377,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       dots: [[selected.age.rate, 'blue'], [selected.block.rate, 'orange']],
       stars: [{ ...blockBest, color: 'orange', glyph: '◇', size: 30 }, { ...ageBest, color: 'blue', size: 14 }]
     });
+    plotPolicyMetric('scheduled-age-plot', points, selected, 'scheduledAge', { ...common, label: 'Mean part age (h)' });
     plotPolicyMetric('cycle-time-plot', points, selected, 'time', { ...common, label: 'Cycle time (h)' });
     plotPolicyMetric('cycle-cost-plot', points, selected, 'cost', { ...common, label: 'Cost ($/cycle)' });
     const perCycle = byId('breakdown-units').value === 'cycle';
@@ -364,6 +395,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     show('compare-selection', 'At a planned interval of ' + ageText(age));
     for (const [policy, result] of Object.entries(selected)) {
       show('compare-' + policy + '-time', ageText(result.time));
+      show('compare-' + policy + '-scheduled-age', ageText(result.scheduledAge));
       show('compare-' + policy + '-failures', number(result.failures, 4));
       show('compare-' + policy + '-cost', money(result.cost));
       show('compare-' + policy + '-rate', rate(result.rate));
