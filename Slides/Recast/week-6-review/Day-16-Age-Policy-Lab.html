@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explore Weibull age replacement | MIE1721H</title>
+<style>
+  :root{color-scheme:light;--ink:#20344b;--blue:#2050a0;--orange:#a55615;--red:#a43740;--green:#14715e;--purple:#704b91;--line:#c6d6e9;--muted:#526783}
+  *{box-sizing:border-box}
+  body{margin:0;background:#eef2f7;color:var(--ink);font:1rem/1.4 system-ui,sans-serif}
+  main{max-width:132rem;margin:auto;padding:clamp(.85rem,1.3vw,1.5rem)}
+  h1,h2,p{margin:0 0 .5rem}
+  h1,h2{color:#183c71;line-height:1.2}
+  h1{font-size:clamp(1.7rem,3vw,2.3rem)}
+  h2{font-size:1.05rem}
+  sub,sup{line-height:0}
+  .layout,.charts{display:grid;gap:.7rem;min-width:0}
+  .layout{align-items:start;margin-top:.8rem}
+  .card{min-width:0;padding:.7rem .85rem;background:white;border:1px solid var(--line);border-radius:.65rem}
+  fieldset{border:0;padding:0;margin:0 0 .85rem;min-width:0}
+  legend{color:#183c71;font-weight:700;margin-bottom:.35rem;padding:0}
+  label{display:flex;justify-content:space-between;gap:.3rem;font-size:.88rem;font-weight:650}
+  input[type="range"]{width:100%;margin:.2rem 0 .5rem;accent-color:var(--blue)}
+  button{font:inherit;cursor:pointer;background:white;color:var(--blue);border:1px solid var(--blue);border-radius:.35rem;padding:.3rem .65rem}
+  :focus-visible{outline:3px solid #c67722;outline-offset:3px}
+  output{font-weight:700;color:var(--blue)}
+  svg{display:block;width:100%;overflow:visible}
+  svg text{font:13px system-ui,sans-serif;fill:var(--ink)}
+  .small{font-size:.83rem;color:var(--muted)}
+  .guide{margin-top:.7rem}
+  .key{display:flex;flex-wrap:wrap;gap:.15rem .65rem;margin-bottom:0;font-size:.75rem}
+  .selection{display:flex;flex-wrap:wrap;gap:.28rem 1rem}
+  dt,dd{display:inline;margin:0}
+  dd{font-variant-numeric:tabular-nums}
+  .chart{padding:.55rem .7rem}
+  .chart h2{margin-bottom:0}
+  @media(min-width:48rem){
+    .layout{grid-template-columns:clamp(14rem,18vw,17rem) minmax(0,1fr)}
+    #inputs{position:sticky;top:.8rem;max-height:calc(100dvh - 1.6rem);overflow-y:auto}
+  }
+  @media(min-width:65rem){.charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(min-width:81rem){
+    .charts{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .chart svg{max-height:clamp(9rem,calc((100dvh - 17rem)/2),17rem)}
+  }
+</style>
+<main>
+  <h1>Explore Weibull age replacement</h1>
+  <p>Replace at the planned age <i>t</i><sub>p</sub> or at failure, whichever comes first. Each change is instantaneous. <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=26">Related lecture slide</a></p>
+  <div class="layout">
+    <form id="inputs" class="card">
+      <fieldset>
+        <legend>Weibull lifetime</legend>
+        <label for="beta">Shape β <output id="beta-read" for="beta"></output></label>
+        <input type="range" id="beta" min=".5" max="5" step=".1" value="2">
+        <label for="eta">Scale η <output id="eta-read" for="eta"></output></label>
+        <input type="range" id="eta" min=".5" max="5" step=".1" value="2">
+        <label for="gamma">Location γ <output id="gamma-read" for="gamma"></output></label>
+        <input type="range" id="gamma" min="0" max="2" step=".05" value="0">
+        <p class="small">Failure becomes possible from age γ onward.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Replacement costs</legend>
+        <label for="planned"><span>Scheduled <i>C</i><sub>p</sub></span> <output id="planned-read" for="planned"></output></label>
+        <input type="range" id="planned" min=".25" max="12" step=".25" value="1">
+        <label for="failed"><span>After failure <i>C</i><sub>f</sub></span> <output id="failed-read" for="failed"></output></label>
+        <input type="range" id="failed" min=".5" max="30" step=".25" value="10">
+      </fieldset>
+      <label for="age"><span>Inspect age <i>t</i><sub>p</sub></span> <output id="age-read" for="age"></output></label>
+      <input type="range" id="age" min=".25" max="24" step=".05" value="1.5">
+      <button type="reset">Reset</button>
+    </form>
+    <div>
+      <section class="card" aria-label="Best policy and selected age">
+        <p><strong>Best policy</strong> <output id="best" aria-live="polite"></output></p>
+        <dl class="selection small">
+          <div><dt>Survival <i>R</i></dt> <dd id="survival"></dd></div>
+          <div><dt>Hazard <i>h</i></dt> <dd id="hazard-value"></dd></div>
+          <div><dt>Mean cost <i>K</i></dt> <dd id="expected-cost"></dd></div>
+          <div><dt>Mean time <i>D</i></dt> <dd id="expected-time"></dd></div>
+          <div><dt>Cost rate <i>C</i><sub>A</sub></dt> <dd id="cost-rate"></dd></div>
+          <div><dt>MTTF</dt> <dd id="mttf"></dd></div>
+        </dl>
+      </section>
+      <div class="charts guide">
+        <section class="card chart"><h2>Cost per operating hour</h2><svg id="cost-plot" role="img" aria-label="Total, scheduled and failure cost rates, compared with run-to-failure"></svg>
+          <p class="key"><span style="color:var(--blue)">━ Total</span><span style="color:var(--orange)">╌ Scheduled</span><span style="color:var(--red)">·· Failure</span><span style="color:var(--muted)">– – Run-to-failure</span></p>
+        </section>
+        <section class="card chart"><h2>Reliability of a new part</h2><svg id="reliability-plot" role="img" aria-label="Reliability as a function of part age, with the area up to the inspected replacement age shaded"></svg></section>
+        <section class="card chart"><h2>Hazard of a surviving part</h2><svg id="hazard-plot" role="img" aria-label="Hazard as a function of part age"></svg></section>
+        <section class="card chart"><h2>Expected cycle cost <i>K</i></h2><svg id="mean-cost-plot" role="img" aria-label="Expected replacement cost per cycle"></svg></section>
+        <section class="card chart"><h2>Expected operating time <i>D</i></h2><svg id="time-plot" role="img" aria-label="Expected operating time per cycle and mean time to failure"></svg></section>
+        <section class="card chart"><h2>Average and added cost rates</h2><svg id="balance-plot" role="img" aria-label="Average cost rate and hazard times the added cost of a failure"></svg>
+          <p class="key"><span style="color:var(--blue)">━ Average <i>C</i><sub>A</sub></span><span style="color:var(--purple)">╌ Added (<i>C</i><sub>f</sub> − <i>C</i><sub>p</sub>)<i>h</i></span></p>
+        </section>
+      </div>
+      <section class="card guide">
+        <h2>Compare the two policies</h2>
+        <p>Set γ to zero and try β below, at, and above 1. Can a scheduled change beat run-to-failure? Then increase γ and look for a minimum at the location threshold.</p>
+        <p class="small">Dots mark the inspected age. The star marks a visible least-cost age <i>t</i><sub>p</sub><sup>★</sup>. The cost plots show ages from 0.25 h. For β &lt; 1, the hazard rises without bound as age approaches γ from above.</p>
+        <p class="small">The lab integrates reliability numerically for <i>D</i> and MTTF. It compares any smooth minimum, the threshold γ when positive, and run-to-failure. A smooth crossing can be solved numerically even when the lifetime model gives no explicit optimum formula.</p>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const read = id => byId(id).valueAsNumber;
+  const show = (id, text) => { byId(id).textContent = text; };
+  const number = (x, places = 3) => Number(x.toFixed(places)).toString();
+  const money = x => '$' + x.toFixed(2);
+  const rate = x => money(x) + '/h';
+  const ageText = x => (x >= 10000 ? x.toExponential(3) : number(x)) + ' h';
+  const sample = (from, to, count, fn) => Array.from({ length: count }, (_, i) => {
+    const age = from + (to - from) * i / (count - 1);
+    return [age, fn(age)];
+  });
+
+  function weibull(beta, eta, gamma) {
+    const power = age => (Math.max(age - gamma, 0) / eta) ** beta;
+    const survival = age => Math.exp(-power(age));
+    const failure = age => -Math.expm1(-power(age));
+    const hazard = age => age < gamma ? 0 : (beta / eta) * ((age - gamma) / eta) ** (beta - 1);
+    // Substitute u = gamma + eta * s^2. This smooths the Weibull curve near gamma.
+    const tailLimit = 36 ** (1 / (2 * beta));
+    function duration(age) {
+      if (age <= gamma) return age;
+      const limit = Math.min(tailLimit, Math.sqrt((age - gamma) / eta));
+      const panels = 384;
+      const step = limit / panels;
+      let area = 0;
+      for (let i = 1; i <= panels; i++) {
+        const s = step * i;
+        const weight = i === panels ? 1 : i % 2 ? 4 : 2;
+        area += weight * 2 * s * Math.exp(-(s ** (2 * beta)));
+      }
+      return gamma + eta * area * step / 3;
+    }
+    return { survival, failure, hazard, duration, mean: duration(Infinity) };
+  }
+
+  function bestPolicy(beta, eta, gamma, planned, failed, lifetime, cycleCost) {
+    const run = { age: Infinity, cost: failed / lifetime.mean };
+    const delta = failed - planned;
+    if (delta <= 0) return run;
+    if (beta <= 1) {
+      // Before gamma the cost falls. After gamma the derivative sign is
+      // constant or can switch from positive to negative, so check the ends.
+      if (gamma === 0) return run;
+      const atThreshold = planned / gamma;
+      if (Math.abs(atThreshold - run.cost) <= 1e-10 * Math.max(1, run.cost)) {
+        return { ...run, tieAge: gamma, flat: beta === 1 };
+      }
+      return atThreshold < run.cost ? { age: gamma, cost: atThreshold } : run;
+    }
+    // For beta > 1, the zero-slope equation has one root after gamma.
+    const balance = age => delta * lifetime.hazard(age) * lifetime.duration(age) - cycleCost(age);
+    let low = gamma;
+    let width = eta;
+    while (balance(gamma + width) < 0) width *= 2;
+    let high = gamma + width;
+    for (let i = 0; i < 60; i++) {
+      const mid = (low + high) / 2;
+      if (balance(mid) < 0) low = mid;
+      else high = mid;
+    }
+    const age = (low + high) / 2;
+    return { age, cost: cycleCost(age) / lifetime.duration(age), runCost: run.cost };
+  }
+
+  function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fill, star, percent = false }) {
+    const left = 61, right = 339, top = 10, bottom = 149;
+    const x = v => left + (right - left) * (v - start) / (end - start);
+    const y = v => bottom - (bottom - top) * (v - min) / (max - min);
+    const points = values => values.filter(([, v]) => Number.isFinite(v)).map(([age, v]) => x(age) + ',' + y(v)).join(' ');
+    const svg = byId(id);
+    svg.setAttribute('viewBox', '0 0 355 195');
+    svg.innerHTML =
+      '<defs><clipPath id="' + id + '-clip"><rect x="' + left + '" y="' + top + '" width="' + (right - left) + '" height="' + (bottom - top) + '"/></clipPath></defs>' +
+      sample(min, max, 5, v => v).map(([v]) =>
+        '<path d="M' + left + ' ' + y(v) + 'H' + right + '" stroke="#dce5f0"/>' +
+        '<text x="' + (left - 7) + '" y="' + y(v) + '" text-anchor="end" dominant-baseline="middle">' + (percent ? number(100 * v, 0) + '%' : number(v, 2)) + '</text>'
+      ).join('') +
+      [start, end / 3, 2 * end / 3, end].map(v => '<text x="' + x(v) + '" y="166" text-anchor="middle">' + number(v, 1 + Number(v === .25)) + '</text>').join('') +
+      '<path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right + '" fill="none" stroke="#526783"/>' +
+      '<text x="' + ((left + right) / 2) + '" y="188" text-anchor="middle">Part age / planned age (h)</text>' +
+      '<text transform="translate(13 80) rotate(-90)" text-anchor="middle">' + label + '</text>' +
+      '<g clip-path="url(#' + id + '-clip)">' +
+      (fill ? '<polygon points="' + x(0) + ',' + y(0) + ' ' + points(fill) + ' ' + x(probe) + ',' + y(0) + '" fill="var(--green)" opacity=".16"/>' : '') +
+      '<path d="M' + x(probe) + ' ' + top + 'V' + bottom + '" stroke="#677b90" stroke-dasharray="3 4"/>' +
+      curves.map(([data, color, dash = '']) => '<polyline points="' + points(data) + '" fill="none" stroke="var(--' + color + ')" stroke-width="2.6" stroke-dasharray="' + dash + '"/>').join('') +
+      '</g>' +
+      dots.filter(([v]) => Number.isFinite(v) && v >= min && v <= max).map(([v, color]) => '<circle cx="' + x(probe) + '" cy="' + y(v) + '" r="4.3" stroke="#fff" stroke-width="1.1" fill="var(--' + color + ')"/>').join('') +
+      (star && star.age >= start && star.age <= end ? '<text x="' + x(star.age) + '" y="' + y(star.cost) + '" text-anchor="middle" dominant-baseline="central" style="fill:#183c71;font-size:19px">★</text>' : '');
+  }
+
+  function update() {
+    const beta = read('beta'), eta = read('eta'), gamma = read('gamma');
+    const planned = read('planned'), failed = read('failed'), age = read('age');
+    const life = weibull(beta, eta, gamma);
+    const cycleCost = t => planned * life.survival(t) + failed * life.failure(t);
+    const average = t => cycleCost(t) / life.duration(t);
+    const marginal = t => failed === planned ? 0 : (failed - planned) * life.hazard(t);
+    const best = bestPolicy(beta, eta, gamma, planned, failed, life, cycleCost);
+    const end = Math.ceil(Math.max(6, gamma + 3 * eta, age + .25) / 3) * 3;
+    const tpMin = .25, count = 127;
+    const data = sample(tpMin, end, count, average);
+    const run = failed / life.mean;
+    const maxRate = 1.08 * Math.max(1, run, average(.5), average(age), best.cost);
+    const hazardStart = gamma + (beta < 1 ? .035 : 0);
+    const rawHazard = life.hazard(age);
+    const showsHazard = Number.isFinite(rawHazard);
+    const hazardData = sample(hazardStart, end, count, life.hazard);
+    const hazardMax = 1.08 * Math.max(.1, showsHazard ? rawHazard : 0, ...hazardData.map(([, v]) => v));
+    const beforeGamma = gamma > 0 ? [[[[0, 0], [gamma, 0]], 'purple']] : [];
+
+    for (const id of ['beta', 'eta', 'gamma', 'planned', 'failed', 'age']) {
+      const unit = id === 'age' || id === 'eta' || id === 'gamma' ? ' h' : '';
+      show(id + '-read', id === 'planned' || id === 'failed' ? money(read(id)) : number(read(id), 2) + unit);
+    }
+    show('survival', number(100 * life.survival(age), 2) + '%');
+    show('hazard-value', showsHazard ? number(rawHazard) + ' /h' : 'unbounded just above γ');
+    show('expected-cost', money(cycleCost(age)));
+    show('expected-time', ageText(life.duration(age)));
+    show('cost-rate', rate(average(age)));
+    show('mttf', ageText(life.mean));
+    const resultAge = best.age === Infinity ? 'Run to failure' : 'Replace at ' + ageText(best.age);
+    const tie = !best.tieAge ? '' : best.flat
+      ? ' or schedule any age from ' + ageText(best.tieAge) + ' onward (tie)'
+      : ' or replace at ' + ageText(best.tieAge) + ' (tie)';
+    const outsidePlot = Number.isFinite(best.age) && (best.age < tpMin || best.age > end) ? ' · Best age is outside the plotted range.' : '.';
+    const nearTie = best.runCost !== undefined && Math.abs(best.runCost - best.cost) < .005
+      ? ' Same rounded rate as run-to-failure.' : '';
+    show('best', resultAge + tie + ' · ' + rate(best.cost) + outsidePlot + nearTie);
+
+    const scheduledRate = t => planned * life.survival(t) / life.duration(t);
+    const failureRate = t => failed * life.failure(t) / life.duration(t);
+    plot('cost-plot', { start: tpMin, end, max: maxRate, probe: age, label: 'Cost ($/h)',
+      curves: [[data, 'blue'], [sample(tpMin, end, count, scheduledRate), 'orange', '7 4'],
+        [sample(tpMin, end, count, failureRate), 'red', '2 4'], [[[tpMin, run], [end, run]], 'muted', '9 4']],
+      dots: [[average(age), 'blue'], [scheduledRate(age), 'orange'], [failureRate(age), 'red']], star: best });
+    plot('reliability-plot', { end, max: 1, percent: true, probe: age, label: 'Survival',
+      curves: [[sample(0, end, count, life.survival), 'green']], fill: sample(0, age, count, life.survival),
+      dots: [[life.survival(age), 'green']] });
+    plot('hazard-plot', { end, max: hazardMax, probe: age, label: 'Hazard (per h)',
+      curves: [...beforeGamma, [hazardData, 'purple']], dots: [[rawHazard, 'purple']] });
+    plot('mean-cost-plot', { end, max: 1.08 * Math.max(planned, failed), probe: age, label: 'Cost ($/cycle)',
+      curves: [[sample(0, end, count, cycleCost), 'blue']], dots: [[cycleCost(age), 'blue']] });
+    plot('time-plot', { end, max: life.mean * 1.08, probe: age, label: 'Time (h)',
+      curves: [[sample(0, end, count, life.duration), 'green'], [[[0, life.mean], [end, life.mean]], 'muted', '9 4']],
+      dots: [[life.duration(age), 'green']] });
+    const balancePoints = sample(Math.max(tpMin, hazardStart), end, count, marginal);
+    const extreme = (failed - planned) * hazardMax;
+    const balanceCurves = [[data, 'blue'], [balancePoints, 'purple', '7 4']];
+    if (gamma > tpMin) balanceCurves.push([[[tpMin, 0], [gamma, 0]], 'purple', '7 4']);
+    plot('balance-plot', { start: tpMin, end, min: Math.min(0, extreme), max: Math.max(maxRate, extreme),
+      probe: age, label: 'Cost ($/h)', curves: balanceCurves, dots: [[average(age), 'blue'], [marginal(age), 'purple']], star: best });
+  }
+
+  let frame;
+  function queueUpdate() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(update);
+  }
+  byId('inputs').addEventListener('input', queueUpdate);
+  byId('inputs').addEventListener('reset', queueUpdate);
+  update();
+</script>
