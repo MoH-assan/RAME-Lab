@@ -43,21 +43,12 @@
   .map-card output{display:block;min-height:2.8em}
   .map-jump{margin-left:.5rem;font-size:.83rem;color:var(--blue)}
   .range-control{align-items:center;margin:.1rem 0 .65rem}
-  .comparison{display:grid;gap:.8rem}
-  .compare-table{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums;margin:.4rem 0}
-  .compare-table th,.compare-table td{text-align:right;padding:.35rem .4rem;border-bottom:1px solid var(--line)}
-  .compare-table tbody th,.compare-table thead th:first-child{text-align:left}
-  .compare-table thead th:nth-child(2){color:var(--blue)}
-  .compare-table thead th:nth-child(3){color:var(--orange)}
-  .compare-values{min-width:0}
   @media(min-width:48rem){
     .layout{grid-template-columns:clamp(14rem,18vw,17rem) minmax(0,1fr)}
     #inputs{position:sticky;top:.8rem;max-height:calc(100dvh - 1.6rem);overflow-y:auto}
   }
   @media(min-width:65rem){
     .charts,.map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .comparison{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-    .comparison svg{max-height:15rem}
   }
   @media(min-width:81rem){
     .charts,.map-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -68,6 +59,7 @@
 <main>
   <h1>Explore Weibull age replacement</h1>
   <p>Replace at the planned age <i>t</i><sub>p</sub> or at failure, whichever comes first. Each change is instantaneous. <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=26">Related lecture slide</a></p>
+  <p class="small" id="compare-heading"><a href="Day-16-Age-Block-Comparison-Lab.html">Open the age versus block comparison lab</a></p>
   <div class="layout">
     <form id="inputs" class="card">
       <fieldset>
@@ -121,31 +113,6 @@
           <p class="key"><span style="color:var(--blue)">━ Average <i>C</i><sub>A</sub></span><span style="color:var(--purple)">╌ Added (<i>C</i><sub>f</sub> − <i>C</i><sub>p</sub>)<i>h</i></span></p>
         </section>
       </div>
-      <section class="card guide" aria-labelledby="compare-heading">
-        <h2 id="compare-heading">Age versus block replacement</h2>
-        <p class="small">Compare the same Weibull part and replacement costs. Changes are instantaneous in both policies.</p>
-        <div class="comparison">
-          <div>
-            <svg id="policy-comparison" role="img" aria-label="Age and block replacement costs per hour over the same interval range"></svg>
-            <p class="key"><span style="color:var(--blue)">━ Age policy</span><span style="color:var(--orange)">╌ Block policy</span><span style="color:var(--muted)">– – Run-to-failure</span><span><b style="color:var(--blue)">★</b> Age minimum</span><span><b style="color:var(--orange)">◇</b> Block minimum</span></p>
-          </div>
-          <div class="compare-values">
-            <p class="small" id="compare-selection"></p>
-            <table class="compare-table" aria-label="Cycle and cost comparison">
-              <thead><tr><th scope="col">Measure</th><th scope="col">Age</th><th scope="col">Block</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">Mean actual cycle</th><td id="compare-age-time"></td><td id="compare-block-time"></td></tr>
-                <tr><th scope="row">Expected cost per cycle</th><td id="compare-age-cost"></td><td id="compare-block-cost"></td></tr>
-                <tr><th scope="row">Cost per hour</th><td id="compare-age-rate"></td><td id="compare-block-rate"></td></tr>
-                <tr><th scope="row">Best finite timing in view</th><td id="compare-age-best"></td><td id="compare-block-best"></td></tr>
-              </tbody>
-            </table>
-            <p class="small">An age cycle ends at failure or at the planned age. A block ends at the scheduled change, even if a failed part was replaced inside the block.</p>
-            <p class="small" id="compare-baseline"></p>
-            <p class="small">The minima compare finite candidates in 0.025 h steps. Block failure counts use a 0.005 h renewal grid.</p>
-          </div>
-        </div>
-      </section>
       <section id="policy-maps" aria-labelledby="age-maps-title">
         <div class="map-heading">
           <h2 id="age-maps-title">Least-cost planned age <i>t</i><sub>p</sub><sup>★</sup></h2>
@@ -172,53 +139,97 @@
   </div>
 </main>
 <script>
-  const byId = id => document.getElementById(id);
-  const read = id => byId(id).valueAsNumber;
-  const show = (id, text) => { byId(id).textContent = text; };
-  const number = (x, places = 3) => Number(x.toFixed(places)).toString();
-  const money = x => '$' + x.toFixed(2);
-  const rate = x => money(x) + '/h';
-  const ageText = x => (x >= 10000 ? x.toExponential(3) : number(x)) + ' h';
-  const sample = (from, to, count, fn) => Array.from({ length: count }, (_, i) => {
-    const age = from + (to - from) * i / (count - 1);
-    return [age, fn(age)];
-  });
+const byId = id => document.getElementById(id);
+const read = id => byId(id).valueAsNumber;
+const show = (id, text) => { byId(id).textContent = text; };
+const number = (x, places = 3) => Number(x.toFixed(places)).toString();
+const money = x => '$' + x.toFixed(2);
+const rate = x => money(x) + '/h';
+const ageText = x => (x >= 10000 ? x.toExponential(3) : number(x)) + ' h';
+const sample = (from, to, count, fn) => Array.from({ length: count }, (_, i) => {
+  const age = from + (to - from) * i / (count - 1);
+  return [age, fn(age)];
+});
 
-  const integratedShapes = new Map();
-  function integratedWeibull(beta) {
-    if (integratedShapes.has(beta)) return integratedShapes.get(beta);
-    // Use u = gamma + eta*s². The dimensionless integral depends only on beta.
-    const limit = 36 ** (1 / (2 * beta));
-    const intervals = Math.max(256, Math.ceil(limit / .018));
-    const step = limit / intervals;
-    const cumulative = new Float64Array(intervals + 1);
-    const integrand = s => 2 * s * Math.exp(-(s ** (2 * beta)));
-    const slice = (a, b) => (b - a) * (integrand(a) + 4 * integrand((a + b) / 2) + integrand(b)) / 6;
-    for (let i = 1; i <= intervals; i++) {
-      cumulative[i] = cumulative[i - 1] + slice((i - 1) * step, i * step);
-    }
-    const integral = s => {
-      if (s >= limit) return cumulative[intervals];
-      const index = Math.min(intervals - 1, Math.floor(s / step));
-      return cumulative[index] + slice(index * step, s);
-    };
-    integratedShapes.set(beta, integral);
-    return integral;
+const integratedShapes = new Map();
+function integratedWeibull(beta) {
+  if (integratedShapes.has(beta)) return integratedShapes.get(beta);
+  // Use u = gamma + eta*s². The dimensionless integral depends only on beta.
+  const limit = 36 ** (1 / (2 * beta));
+  const intervals = Math.max(256, Math.ceil(limit / .018));
+  const step = limit / intervals;
+  const cumulative = new Float64Array(intervals + 1);
+  const integrand = s => 2 * s * Math.exp(-(s ** (2 * beta)));
+  const slice = (a, b) => (b - a) * (integrand(a) + 4 * integrand((a + b) / 2) + integrand(b)) / 6;
+  for (let i = 1; i <= intervals; i++) {
+    cumulative[i] = cumulative[i - 1] + slice((i - 1) * step, i * step);
   }
+  const integral = s => {
+    if (s >= limit) return cumulative[intervals];
+    const index = Math.min(intervals - 1, Math.floor(s / step));
+    return cumulative[index] + slice(index * step, s);
+  };
+  integratedShapes.set(beta, integral);
+  return integral;
+}
 
-  function weibull(beta, eta, gamma) {
-    const power = age => (Math.max(age - gamma, 0) / eta) ** beta;
-    const survival = age => Math.exp(-power(age));
-    const failure = age => -Math.expm1(-power(age));
-    const hazard = age => age < gamma ? 0 : (beta / eta) * ((age - gamma) / eta) ** (beta - 1);
-    const integral = integratedWeibull(beta);
-    function duration(age) {
-      if (age <= gamma) return age;
-      return gamma + eta * integral(Math.sqrt((age - gamma) / eta));
-    }
-    return { survival, failure, hazard, duration, mean: duration(Infinity) };
+function weibull(beta, eta, gamma) {
+  const power = age => (Math.max(age - gamma, 0) / eta) ** beta;
+  const survival = age => Math.exp(-power(age));
+  const failure = age => -Math.expm1(-power(age));
+  const hazard = age => age < gamma ? 0 : (beta / eta) * ((age - gamma) / eta) ** (beta - 1);
+  const integral = integratedWeibull(beta);
+  function duration(age) {
+    if (age <= gamma) return age;
+    return gamma + eta * integral(Math.sqrt((age - gamma) / eta));
   }
+  return { survival, failure, hazard, duration, mean: duration(Infinity) };
+}
 
+
+function agePolicyModel({ beta, eta, gamma, planned, failed }) {
+  const life = weibull(beta, eta, gamma);
+  const cycleCost = age => planned + (failed - planned) * life.failure(age);
+  return { life, cycleCost };
+}
+
+function showPolicyInputs() {
+  for (const id of ['beta', 'eta', 'gamma', 'planned', 'failed', 'age']) {
+    const unit = id === 'age' || id === 'eta' || id === 'gamma' ? ' h' : '';
+    show(id + '-read', id === 'planned' || id === 'failed' ? money(read(id)) : number(read(id), 2) + unit);
+  }
+}
+
+function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fill, star, stars = star ? [star] : [], percent = false, horizontal = 'Planned replacement age tₚ (h)' }) {
+  const left = 61, right = 339, top = 10, bottom = 149;
+  const x = v => left + (right - left) * (v - start) / (end - start);
+  const y = v => bottom - (bottom - top) * (v - min) / (max - min);
+  const points = values => values.filter(([, v]) => Number.isFinite(v)).map(([age, v]) => x(age) + ',' + y(v)).join(' ');
+  const svg = byId(id);
+  const probeInView = probe >= start && probe <= end;
+  svg.setAttribute('viewBox', '0 0 355 195');
+  svg.innerHTML =
+    '<defs><clipPath id="' + id + '-clip"><rect x="' + left + '" y="' + top + '" width="' + (right - left) + '" height="' + (bottom - top) + '"/></clipPath></defs>' +
+    sample(min, max, 5, v => v).map(([v]) =>
+      '<path d="M' + left + ' ' + y(v) + 'H' + right + '" stroke="#dce5f0"/>' +
+      '<text x="' + (left - 7) + '" y="' + y(v) + '" text-anchor="end" dominant-baseline="middle">' + (percent ? number(100 * v, 0) + '%' : number(v, 2)) + '</text>'
+    ).join('') +
+    [start, end / 3, 2 * end / 3, end].map(v => '<text x="' + x(v) + '" y="166" text-anchor="middle">' + number(v, 1 + Number(v === .25)) + '</text>').join('') +
+    '<path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right + '" fill="none" stroke="#526783"/>' +
+    '<text x="' + ((left + right) / 2) + '" y="188" text-anchor="middle">' + horizontal + '</text>' +
+    '<text transform="translate(13 80) rotate(-90)" text-anchor="middle">' + label + '</text>' +
+    '<g clip-path="url(#' + id + '-clip)">' +
+    (fill ? '<polygon points="' + x(0) + ',' + y(0) + ' ' + points(fill) + ' ' + x(Math.min(probe, end)) + ',' + y(0) + '" fill="var(--green)" opacity=".16"/>' : '') +
+    (probeInView ? '<path d="M' + x(probe) + ' ' + top + 'V' + bottom + '" stroke="#677b90" stroke-dasharray="3 4"/>' : '') +
+    curves.map(([data, color, dash = '']) => '<polyline points="' + points(data) + '" fill="none" stroke="var(--' + color + ')" stroke-width="2.6" stroke-dasharray="' + dash + '"/>').join('') +
+    '</g>' +
+    (probeInView ? dots.filter(([v]) => Number.isFinite(v) && v >= min && v <= max).map(([v, color]) => '<circle cx="' + x(probe) + '" cy="' + y(v) + '" r="4.3" stroke="#fff" stroke-width="1.1" fill="var(--' + color + ')"/>').join('') : '') +
+    stars.filter(best => best.age >= start && best.age <= end).map(best =>
+      '<text x="' + x(best.age) + '" y="' + y(best.cost) + '" text-anchor="middle" dominant-baseline="central" style="fill:var(--' + (best.color ?? 'blue') + ');font-size:' + (best.size ?? 19) + 'px;paint-order:stroke;stroke:#fff;stroke-width:1.4">' + (best.glyph ?? '★') + '</text>'
+    ).join('');
+}
+</script>
+<script>
   function bestPolicy(beta, eta, gamma, planned, failed, lifetime, cycleCost) {
     const run = { age: Infinity, cost: failed / lifetime.mean };
     const delta = failed - planned;
@@ -248,71 +259,10 @@
     return { age, cost: cycleCost(age) / lifetime.duration(age), runCost: run.cost };
   }
 
-  function evaluatePolicy({ beta, eta, gamma, planned, failed }) {
-    const life = weibull(beta, eta, gamma);
-    const cycleCost = age => planned + (failed - planned) * life.failure(age);
+  function evaluatePolicy(settings) {
+    const { beta, eta, gamma, planned, failed } = settings;
+    const { life, cycleCost } = agePolicyModel(settings);
     return {life, cycleCost, best: bestPolicy(beta, eta, gamma, planned, failed, life, cycleCost)};
-  }
-
-  const renewalStep = .005;
-  const timingStep = .025;
-  let blockModel;
-
-  function blockFailureCounts({ beta, eta, gamma }, life, end) {
-    const key = [beta, eta, gamma].join(',');
-    if (blockModel?.key !== key) {
-      const length = Math.round(Number(byId('age').max) / renewalStep) + 1;
-      blockModel = { key, counts: new Float64Array(length), masses: new Float64Array(length), last: 0, cdf: 0 };
-    }
-    const { counts, masses } = blockModel;
-    const last = Math.round(end / renewalStep);
-    for (let j = blockModel.last + 1; j <= last; j++) {
-      const cdf = life.failure(j * renewalStep);
-      masses[j] = cdf - blockModel.cdf;
-      // Count the first failure, then weight the failures in the time that remains.
-      let expected = cdf;
-      for (let i = 1; i < j; i++) expected += masses[i] * counts[j - i];
-      counts[j] = expected;
-      blockModel.cdf = cdf;
-    }
-    blockModel.last = Math.max(blockModel.last, last);
-    return counts;
-  }
-
-  function lowestVisibleRate(points) {
-    const [age, cost] = points.reduce((best, point) => point[1] < best[1] - 1e-10 ? point : best);
-    return { age, cost };
-  }
-
-  function comparePolicies(settings, life, cycleCost, age, start, end, run) {
-    const counts = blockFailureCounts(settings, life, Math.max(age, end));
-    const blockCost = t => settings.planned + settings.failed * counts[Math.round(t / renewalStep)];
-    const blockRate = t => blockCost(t) / t;
-    const ageRate = t => cycleCost(t) / life.duration(t);
-    const candidates = Math.round((end - start) / timingStep) + 1;
-    const ageRates = sample(start, end, candidates, ageRate);
-    const blockRates = sample(start, end, candidates, blockRate);
-    const ageBest = lowestVisibleRate(ageRates);
-    const blockBest = lowestVisibleRate(blockRates);
-    const describe = best => ageText(best.age) + ' at ' + rate(best.cost);
-    const maxRate = 1.08 * Math.max(1, run, ...ageRates.map(([, v]) => v), ...blockRates.map(([, v]) => v));
-
-    plot('policy-comparison', {
-      start, end, max: maxRate, probe: age, label: 'Cost ($/h)', horizontal: 'Planned interval tₚ (h)',
-      curves: [[[[start, run], [end, run]], 'muted', '9 4'], [ageRates, 'blue'], [blockRates, 'orange', '7 4']],
-      dots: [[ageRate(age), 'blue'], [blockRate(age), 'orange']],
-      stars: [{ ...blockBest, color: 'orange', glyph: '◇', size: 30 }, { ...ageBest, color: 'blue', size: 14 }]
-    });
-    show('compare-selection', 'At a planned interval of ' + ageText(age));
-    show('compare-age-time', ageText(life.duration(age)));
-    show('compare-block-time', ageText(age));
-    show('compare-age-cost', money(cycleCost(age)));
-    show('compare-block-cost', money(blockCost(age)));
-    show('compare-age-rate', rate(ageRate(age)));
-    show('compare-block-rate', rate(blockRate(age)));
-    show('compare-age-best', describe(ageBest));
-    show('compare-block-best', describe(blockBest));
-    show('compare-baseline', 'Run-to-failure benchmark for both policies ' + rate(run) + '.');
   }
 
   function policyDescription(best) {
@@ -446,35 +396,6 @@
     lastMapSettings=settings;
   }
 
-  function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fill, star, stars = star ? [star] : [], percent = false, horizontal = 'Planned replacement age tₚ (h)' }) {
-    const left = 61, right = 339, top = 10, bottom = 149;
-    const x = v => left + (right - left) * (v - start) / (end - start);
-    const y = v => bottom - (bottom - top) * (v - min) / (max - min);
-    const points = values => values.filter(([, v]) => Number.isFinite(v)).map(([age, v]) => x(age) + ',' + y(v)).join(' ');
-    const svg = byId(id);
-    const probeInView = probe >= start && probe <= end;
-    svg.setAttribute('viewBox', '0 0 355 195');
-    svg.innerHTML =
-      '<defs><clipPath id="' + id + '-clip"><rect x="' + left + '" y="' + top + '" width="' + (right - left) + '" height="' + (bottom - top) + '"/></clipPath></defs>' +
-      sample(min, max, 5, v => v).map(([v]) =>
-        '<path d="M' + left + ' ' + y(v) + 'H' + right + '" stroke="#dce5f0"/>' +
-        '<text x="' + (left - 7) + '" y="' + y(v) + '" text-anchor="end" dominant-baseline="middle">' + (percent ? number(100 * v, 0) + '%' : number(v, 2)) + '</text>'
-      ).join('') +
-      [start, end / 3, 2 * end / 3, end].map(v => '<text x="' + x(v) + '" y="166" text-anchor="middle">' + number(v, 1 + Number(v === .25)) + '</text>').join('') +
-      '<path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right + '" fill="none" stroke="#526783"/>' +
-      '<text x="' + ((left + right) / 2) + '" y="188" text-anchor="middle">' + horizontal + '</text>' +
-      '<text transform="translate(13 80) rotate(-90)" text-anchor="middle">' + label + '</text>' +
-      '<g clip-path="url(#' + id + '-clip)">' +
-      (fill ? '<polygon points="' + x(0) + ',' + y(0) + ' ' + points(fill) + ' ' + x(Math.min(probe, end)) + ',' + y(0) + '" fill="var(--green)" opacity=".16"/>' : '') +
-      (probeInView ? '<path d="M' + x(probe) + ' ' + top + 'V' + bottom + '" stroke="#677b90" stroke-dasharray="3 4"/>' : '') +
-      curves.map(([data, color, dash = '']) => '<polyline points="' + points(data) + '" fill="none" stroke="var(--' + color + ')" stroke-width="2.6" stroke-dasharray="' + dash + '"/>').join('') +
-      '</g>' +
-      (probeInView ? dots.filter(([v]) => Number.isFinite(v) && v >= min && v <= max).map(([v, color]) => '<circle cx="' + x(probe) + '" cy="' + y(v) + '" r="4.3" stroke="#fff" stroke-width="1.1" fill="var(--' + color + ')"/>').join('') : '') +
-      stars.filter(best => best.age >= start && best.age <= end).map(best =>
-        '<text x="' + x(best.age) + '" y="' + y(best.cost) + '" text-anchor="middle" dominant-baseline="central" style="fill:var(--' + (best.color ?? 'blue') + ');font-size:' + (best.size ?? 19) + 'px;paint-order:stroke;stroke:#fff;stroke-width:1.4">' + (best.glyph ?? '★') + '</text>'
-      ).join('');
-  }
-
   function update() {
     const beta = read('beta'), eta = read('eta'), gamma = read('gamma');
     const planned = read('planned'), failed = read('failed'), age = read('age');
@@ -494,10 +415,7 @@
     const hazardMax = 1.08 * Math.max(.1, ...hazardData.map(([, v]) => v));
     const beforeGamma = gamma > 0 ? [[[[0, 0], [gamma, 0]], 'purple']] : [];
 
-    for (const id of ['beta', 'eta', 'gamma', 'planned', 'failed', 'age']) {
-      const unit = id === 'age' || id === 'eta' || id === 'gamma' ? ' h' : '';
-      show(id + '-read', id === 'planned' || id === 'failed' ? money(read(id)) : number(read(id), 2) + unit);
-    }
+    showPolicyInputs();
     show('survival', number(100 * life.survival(age), 2) + '%');
     show('hazard-value', showsHazard ? number(rawHazard) + ' /h' : 'unbounded just above γ');
     show('expected-cost', money(cycleCost(age)));
@@ -534,7 +452,6 @@
     if (gamma > tpMin) balanceCurves.push([[[tpMin, 0], [gamma, 0]], 'purple', '7 4']);
     plot('balance-plot', { start: tpMin, end, min: Math.min(0, extreme), max: Math.max(maxRate, extreme),
       probe: age, label: 'Cost ($/h)', curves: balanceCurves, dots: [[average(age), 'blue'], [marginal(age), 'purple']], star: best });
-    comparePolicies(settings, life, cycleCost, age, tpMin, end, run);
   }
 
   let frame;
