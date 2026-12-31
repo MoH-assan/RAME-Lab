@@ -108,6 +108,7 @@
               <thead><tr><th scope="col">Measure</th><th class="age" scope="col">Age</th><th class="block" scope="col">Block</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Mean actual cycle</th><td id="compare-age-time"></td><td id="compare-block-time"></td></tr>
+                <tr><th scope="row">Probability of a scheduled change per cycle</th><td id="compare-age-scheduled-probability"></td><td id="compare-block-scheduled-probability"></td></tr>
                 <tr><th scope="row">Mean part age at a scheduled change</th><td id="compare-age-scheduled-age"></td><td id="compare-block-scheduled-age"></td></tr>
                 <tr><th scope="row">Expected failures per cycle</th><td id="compare-age-failures"></td><td id="compare-block-failures"></td></tr>
                 <tr><th scope="row">Expected cost per cycle</th><td id="compare-age-cost"></td><td id="compare-block-cost"></td></tr>
@@ -127,18 +128,24 @@
         </div>
       </section>
       <section class="card" id="scheduled-age" aria-labelledby="scheduled-age-heading">
-        <h2 id="scheduled-age-heading">Age of the part at a scheduled change</h2>
+        <div class="plot-heading">
+          <h2 id="scheduled-age-heading">Scheduled replacement</h2>
+          <p class="key"><span class="age">━ Age policy</span><span class="block">╌ Block policy</span></p>
+        </div>
         <div class="comparison">
           <div class="chart">
+            <h3>Probability a cycle ends with a scheduled change</h3>
+            <svg id="scheduled-probability-plot" role="img" aria-label="Probability of a scheduled change per cycle for both age and block replacement"></svg>
+            <p class="small">Under age replacement, this is the probability <i>R</i>(<i>t</i><sub>p</sub>) that a part survives to its booking. Under block replacement, the booking ends every block, even if parts failed earlier.</p>
+          </div>
+          <div class="chart">
+            <h3>Mean part age at a scheduled change</h3>
             <svg id="scheduled-age-plot" role="img" aria-label="Mean age of the part removed at a scheduled change versus the planned interval for age and block replacement"></svg>
-            <p class="key"><span class="age">━ Age policy</span><span class="block">╌ Block policy</span></p>
+            <p class="small">Under age replacement, a part that reaches its booking is <i>t</i><sub>p</sub> old. Under block replacement, the part's age is the time since the latest installation in that block.</p>
           </div>
-          <div>
-            <p><strong>Age policy.</strong> A part that survives to a scheduled change has operated for the full planned interval <i>t</i><sub>p</sub>.</p>
-            <p><strong>Block policy.</strong> At the booking, the part is <i>t</i><sub>p</sub> old if there were no failures. After one or more failures, its age is the time since the most recent one.</p>
-            <p class="small">The block mean averages over all blocks, including blocks with no failures. On the renewal grid, count the full block age when there is no failure. After the first failure, start with a fresh part and look up the mean age for the shorter time left.</p>
-            <p class="small">The plot measures the age of the part removed at a scheduled change. The mean actual cycle measures time between policy renewals and includes early endings under age replacement.</p>
-          </div>
+        </div>
+        <div class="notes small">
+          <p>To estimate mean part age under block replacement, the lab works up from zero in steps of 0.005 h. It adds the full block age weighted by the chance of no failure, then adds the mean for each shorter time left weighted by the probability of a first failure in that step. Each first failure is rounded up to the end of its step. For an unshifted exponential lifetime, the exact mean is η[1 − <i>R</i>(<i>t</i><sub>p</sub>)]. <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=29">See the grid calculation on slide 29</a>.</p>
         </div>
       </section>
       <section aria-labelledby="components-heading">
@@ -343,7 +350,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     const ageValues = points.map(([t, values]) => [t, values.age[metric]]);
     const blockValues = points.map(([t, values]) => [t, values.block[metric]]);
     const curves = [[ageValues, 'blue'], [blockValues, 'orange', '7 4']];
-    const max = 1.08 * Math.max(.01, ...curves.flatMap(([values]) => values.map(([, value]) => value)));
+    const max = options.percent ? 1 : 1.08 * Math.max(.01, ...curves.flatMap(([values]) => values.map(([, value]) => value)));
     plot(id, { ...options, max, curves, dots: [[selection.age[metric], 'blue'], [selection.block[metric], 'orange']] });
   }
 
@@ -354,11 +361,12 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     const block = exponential ? null : blockRenewalStats(settings, life, Math.max(age, end));
     const compareAt = t => {
       const step = Math.round(t / renewalStep);
-      const ageCycle = cycleSummary(life.duration(t), planned * life.survival(t), life.failure(t), failed);
+      const survival = life.survival(t);
+      const ageCycle = cycleSummary(life.duration(t), planned * survival, life.failure(t), failed);
       const blockCycle = cycleSummary(t, planned, exponential ? t / eta : block.counts[step], failed);
       return {
-        age: { ...ageCycle, scheduledAge: t },
-        block: { ...blockCycle, scheduledAge: exponential ? eta * life.failure(t) : block.ages[step] }
+        age: { ...ageCycle, scheduledAge: t, scheduledProbability: survival },
+        block: { ...blockCycle, scheduledAge: exponential ? eta * life.failure(t) : block.ages[step], scheduledProbability: 1 }
       };
     };
     const candidates = Math.round((end - start) / timingStep) + 1;
@@ -377,6 +385,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       dots: [[selected.age.rate, 'blue'], [selected.block.rate, 'orange']],
       stars: [{ ...blockBest, color: 'orange', glyph: '◇', size: 30 }, { ...ageBest, color: 'blue', size: 14 }]
     });
+    plotPolicyMetric('scheduled-probability-plot', points, selected, 'scheduledProbability', { ...common, percent: true, label: 'Probability' });
     plotPolicyMetric('scheduled-age-plot', points, selected, 'scheduledAge', { ...common, label: 'Mean part age (h)' });
     plotPolicyMetric('cycle-time-plot', points, selected, 'time', { ...common, label: 'Cycle time (h)' });
     plotPolicyMetric('cycle-cost-plot', points, selected, 'cost', { ...common, label: 'Cost ($/cycle)' });
@@ -395,6 +404,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     show('compare-selection', 'At a planned interval of ' + ageText(age));
     for (const [policy, result] of Object.entries(selected)) {
       show('compare-' + policy + '-time', ageText(result.time));
+      show('compare-' + policy + '-scheduled-probability', number(100 * result.scheduledProbability, 2) + '%');
       show('compare-' + policy + '-scheduled-age', ageText(result.scheduledAge));
       show('compare-' + policy + '-failures', number(result.failures, 4));
       show('compare-' + policy + '-cost', money(result.cost));
