@@ -42,7 +42,6 @@
   .map-grid{margin-top:.85rem}
   .map-grid h3{color:#183c71;line-height:1.2;font-size:1rem;margin:0 0 .6rem}
   .map-reading{display:block;min-height:2.5em}
-  .map-gallery-link{font-weight:650;color:var(--blue)}
   .scale{display:flex;flex-wrap:wrap;gap:.25rem .8rem}
   .scale span{display:inline-flex;align-items:center;gap:.3rem}
   .scale i{width:.9rem;height:.85rem;border:1px solid #687789;border-radius:2px}
@@ -53,7 +52,7 @@
     #settings{position:sticky;top:1rem;max-height:calc(100dvh - 2rem);overflow-y:auto;scrollbar-gutter:stable}
   }
   @media(min-width:65rem){.results,.map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media(min-width:96rem){.results,.map-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  @media(min-width:80rem){.results,.map-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media(max-width:32rem){.metric output{font-size:1rem}svg text{font-size:16px}}
 </style>
 </head>
@@ -107,14 +106,6 @@
         <p class="small" id="count"></p>
         <p class="small">The lab estimates H(t<sub>p</sub>) on a fine renewal grid with 0.005 h steps. Each failed part is replaced immediately by an independent new part.</p>
       </section>
-      <section class="card" id="optimal-block" aria-labelledby="opt-title">
-        <h2 id="opt-title">Least-cost block length t<sub>p</sub><sup>★</sup></h2>
-        <svg id="opt-map" viewBox="0 0 355 225" role="img" tabindex="0"></svg>
-        <p class="scale small"></p>
-        <p id="current-optimum" class="small"></p>
-        <output id="opt-cell" class="small map-reading"></output>
-        <a class="small map-gallery-link" href="#optimum-maps">Compare the other input pairs</a>
-      </section>
       <section class="card" aria-labelledby="reliability-title">
         <h2 id="reliability-title">Reliability of a new part</h2>
         <svg id="reliability" viewBox="0 0 355 225" role="img" aria-label="Weibull reliability by part age"></svg>
@@ -127,11 +118,18 @@
       </section>
       <section class="map-gallery" id="optimum-maps" aria-labelledby="map-gallery-title">
         <h2 id="map-gallery-title">Least-cost block length by input pair</h2>
-        <p class="small">Each map varies two inputs and holds the others at their slider values. The <a class="map-gallery-link" href="#optimal-block">replacement-cost map</a> is shown above. The cross marks the current inputs.</p>
+        <p class="small">Each map varies two inputs and holds the others at their slider values. The cross marks the current inputs.</p>
         <p class="small">Each cell searches 0.25 to 6 h in 0.025 h steps. A minimum at either end can point to a better block length outside the search range.</p>
         <p class="scale small"></p>
         <p class="small">Changes are instantaneous here. The deterministic availability calculation includes replacement downtime.</p>
-        <div class="map-grid" id="map-grid"></div>
+        <p id="current-optimum" class="small"></p>
+        <div class="map-grid" id="map-grid">
+          <section class="card" id="optimal-block" aria-labelledby="opt-title">
+            <h3 id="opt-title">Scheduled cost and failure cost</h3>
+            <svg id="opt-map" viewBox="0 0 355 225" role="img" tabindex="0"></svg>
+            <output id="opt-cell" class="small map-reading"></output>
+          </section>
+        </div>
       </section>
     </div>
   </div>
@@ -160,9 +158,7 @@
   ];
   const tieColor = "#d6d8de";
   const featuredPair = {x:"planned",y:"failed"};
-  const inputNames = Object.keys(parameters);
-  const otherPairs = inputNames.flatMap((x,index) => inputNames.slice(index+1).map(y => ({x,y})))
-    .filter(({x,y}) => x !== featuredPair.x || y !== featuredPair.y);
+  const otherPairs = [{x:"beta",y:"eta"}, {x:"gamma",y:"growth"}];
   const countsCache = new Map();
   let lastMapSettings;
   const number = (x, digits = 2) => Number(x.toFixed(digits)).toString();
