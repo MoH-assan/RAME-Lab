@@ -56,8 +56,14 @@
   .lifetime-summary strong{color:#183c71}
   .timeline-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin:.7rem 0}
   .timeline-controls label{justify-content:flex-start}
-  .timeline-overview{display:grid;gap:.65rem 1rem;align-items:start}
+  #replacement-timeline{container-type:inline-size}
   .part-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+  @container (min-width:58rem){
+    .part-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
+  }
+  @container (max-width:34rem){
+    .part-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
+  }
   .part-metric{min-width:0;background:#f7f9fc;border:1px solid var(--line);border-radius:.4rem;padding:.35rem .45rem}
   .part-metric h3{font-size:.86rem;color:#183c71;margin:0}
   .part-metric svg text{font-size:11px}
@@ -67,31 +73,25 @@
   .part-age-key span{display:inline-block;min-width:8ch}
   .part-age-key i{display:inline-block;width:1.2em;border-top:2px solid;vertical-align:.25em;margin-right:.2em}
   .part-age-key .block i{border-top-style:dashed}
-  .part-metrics-note{margin:0}
-  .timeline-seek{flex:1 1 19rem;display:grid;grid-template-columns:auto minmax(5rem,1fr);align-items:center;gap:.55rem}
-  .timeline-seek input{min-width:0;margin:0}
-  @media(min-width:77rem){
-    .timeline-overview{grid-template-columns:minmax(16rem,.84fr) minmax(0,1.16fr)}
-    .timeline-overview .timeline-setup{grid-template-columns:repeat(2,minmax(0,1fr))}
-  }
-  @media(max-width:34rem){
-    .part-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
-  }
-  .timeline-setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));max-width:44rem;align-items:end}
-  .timeline-setup label{display:grid;justify-content:stretch;min-width:0}
+  .timeline-setup label{display:grid;justify-content:stretch;min-width:0;margin-bottom:.55rem}
   .timeline-setup select{width:100%;min-width:0}
-  .timeline-model-control{min-width:0}
   .timeline-slider{display:grid;grid-template-columns:minmax(0,1fr) 8ch;align-items:center;gap:.4rem;min-height:2rem}
   .timeline-slider output{text-align:right}
   #timeline-point-field[hidden]{display:none}
   #timeline-point{width:100%;min-width:0;margin:0}
   .timeline-controls button:disabled{opacity:.55;cursor:default}
   #timeline-play{width:5.5rem}
-  #timeline-step{width:7rem}
-  #timeline-restart{width:5.75rem}
   .timeline-clock{min-width:14ch;white-space:nowrap}
-  .timeline-chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45rem}
-  .timeline-lanes{display:grid;grid-template-rows:repeat(2,36px);align-items:center;font-weight:700}
+  .timeline-chart{--plot-start:2%;--plot-end:3%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25rem .45rem}
+  .timeline-seek{grid-area:1/2;padding-inline:var(--plot-start) var(--plot-end)}
+  /* Extend the input by half a thumb at each end so its center follows the timeline cursor. */
+  #timeline-scrub{appearance:none;background:transparent;width:calc(100% + 14px);height:24px;margin:0 -7px;display:block}
+  #timeline-scrub::-webkit-slider-runnable-track{height:4px;background:linear-gradient(var(--line),var(--line)) center/calc(100% - 14px) 4px no-repeat}
+  #timeline-scrub::-moz-range-track{height:4px;background:linear-gradient(var(--line),var(--line)) center/calc(100% - 14px) 4px no-repeat}
+  #timeline-scrub::-webkit-slider-thumb{appearance:none;width:14px;height:14px;margin-top:-5px;border:0;border-radius:50%;background:var(--blue)}
+  #timeline-scrub::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--blue)}
+  #timeline-plot{grid-area:2/2}
+  .timeline-lanes{grid-area:2/1;display:grid;grid-template-rows:repeat(2,36px);align-items:center;font-weight:700}
   .timeline-key{margin:.15rem 0 .7rem}
   .timeline-failure{color:#a43740}
   .timeline-scheduled{color:var(--orange)}
@@ -176,79 +176,81 @@
       <label class="range-control" for="plot-end">Plot and single-run range <select id="plot-end" name="plot-range">
         <option value="6" selected>0–6 h</option><option value="12">0–12 h</option><option value="24">0–24 h</option>
       </select></label>
+      <fieldset class="timeline-setup">
+        <legend>Simulation settings</legend>
+        <label for="timeline-mode">Lifetime model
+          <select id="timeline-mode">
+            <option value="weibull" selected>Weibull simulation</option>
+            <option value="point">Deterministic · one lifetime</option>
+            <option value="fixed">Scripted early failure</option>
+          </select>
+        </label>
+        <label for="timeline-blocks">Single-run window
+          <select id="timeline-blocks">
+            <option value="range">Use plot range</option>
+            <option value="4">4 calendar blocks</option>
+            <option value="8">8 calendar blocks</option>
+            <option value="12">12 calendar blocks</option>
+          </select>
+        </label>
+        <label id="timeline-point-field" hidden>Common lifetime
+          <span class="timeline-slider">
+            <input id="timeline-point" type="range" min=".25" max="24" step=".05" value="2" disabled>
+            <output id="timeline-point-read" for="timeline-point">2 h</output>
+          </span>
+        </label>
+        <button type="button" id="timeline-resample">New sample</button>
+      </fieldset>
       <button type="reset">Reset</button>
     </form>
     <div class="results">
       <section class="card" id="replacement-timeline" aria-labelledby="timeline-heading">
         <h2 id="timeline-heading">1. Simulate one pair of histories</h2>
-        <div class="timeline-overview">
-          <div>
-            <div class="timeline-controls timeline-setup">
-              <label for="timeline-mode">Lifetime model
-                <select id="timeline-mode">
-                  <option value="weibull" selected>Weibull simulation</option>
-                  <option value="point">Deterministic · one lifetime</option>
-                  <option value="fixed">Scripted early failure</option>
-                </select>
-              </label>
-              <label for="timeline-blocks">Single-run window
-                <select id="timeline-blocks">
-                  <option value="range">Use plot range</option>
-                  <option value="4">4 calendar blocks</option>
-                  <option value="8">8 calendar blocks</option>
-                  <option value="12">12 calendar blocks</option>
-                </select>
-              </label>
-              <div class="timeline-model-control">
-                <label id="timeline-point-field" hidden>Common lifetime
-                  <span class="timeline-slider">
-                    <input id="timeline-point" type="range" min=".25" max="24" step=".05" value="2" disabled>
-                    <output id="timeline-point-read" for="timeline-point">2 h</output>
-                  </span>
-                </label>
-                <button type="button" id="timeline-resample">New sample</button>
-              </div>
-            </div>
-            <p class="small" id="timeline-settings"></p>
-            <p class="small" id="timeline-description"></p>
+        <p class="small" id="timeline-settings"></p>
+        <p class="small" id="timeline-description"></p>
+        <div class="part-metrics">
+          <div class="part-metric">
+            <h3>Hazard rate (per h)</h3>
+            <svg id="live-hazard" viewBox="0 0 222 104" role="img" aria-label="Hazard by part age with the current age under each policy"></svg>
+            <p class="part-metric-values"><span class="age">Age <strong id="live-hazard-age"></strong></span><span class="block">Block <strong id="live-hazard-block"></strong></span></p>
           </div>
-          <div>
-            <div class="part-metrics">
-              <div class="part-metric">
-                <h3>Hazard rate (per h)</h3>
-                <svg id="live-hazard" viewBox="0 0 222 104" role="img" aria-label="Hazard by part age with the current age under each policy"></svg>
-                <p class="part-metric-values"><span class="age">Age <strong id="live-hazard-age"></strong></span><span class="block">Block <strong id="live-hazard-block"></strong></span></p>
-              </div>
-              <div class="part-metric">
-                <h3>Reliability</h3>
-                <svg id="live-reliability" viewBox="0 0 222 104" role="img" aria-label="Reliability by part age with the current age under each policy"></svg>
-                <p class="part-metric-values"><span class="age">Age <strong id="live-reliability-age"></strong></span><span class="block">Block <strong id="live-reliability-block"></strong></span></p>
-              </div>
-              <div class="part-metric">
-                <h3>MTTF (h)</h3>
-                <svg id="live-mttf" viewBox="0 0 222 104" role="img" aria-label="Mean time to failure from installation with the current age under each policy"></svg>
-                <p class="part-metric-values"><span class="age">Age <strong id="live-mttf-age"></strong></span><span class="block">Block <strong id="live-mttf-block"></strong></span></p>
-              </div>
-            </div>
-            <p class="part-age-key">
-              <b>Current part age</b>
-              <span class="age"><i aria-hidden="true"></i>Age <strong id="live-part-age-age"></strong></span>
-              <span class="block"><i aria-hidden="true"></i>Block <strong id="live-part-age-block"></strong></span>
-            </p>
-            <p class="small part-metrics-note" id="live-metrics-note">MTTF is the mean lifetime measured from installation.</p>
+          <div class="part-metric">
+            <h3>Reliability from new</h3>
+            <svg id="live-reliability" viewBox="0 0 222 104" role="img" aria-label="Reliability by part age with the current age under each policy"></svg>
+            <p class="part-metric-values"><span class="age">Age <strong id="live-reliability-age"></strong></span><span class="block">Block <strong id="live-reliability-block"></strong></span></p>
+          </div>
+          <div class="part-metric">
+            <h3>MTTF from new (h)</h3>
+            <svg id="live-mttf" viewBox="0 0 222 104" role="img" aria-label="Mean time to failure from installation with the current age under each policy"></svg>
+            <p class="part-metric-values"><span class="age">Age <strong id="live-mttf-age"></strong></span><span class="block">Block <strong id="live-mttf-block"></strong></span></p>
+          </div>
+          <div class="part-metric">
+            <h3>Conditional reliability</h3>
+            <svg id="live-conditional" viewBox="0 0 222 104" role="img" aria-label="Chance each installed part survives additional operating hours"></svg>
+            <p class="part-metric-values"><span class="age">Age at +1 h <strong id="live-conditional-age"></strong></span><span class="block">Block at +1 h <strong id="live-conditional-block"></strong></span></p>
+          </div>
+          <div class="part-metric">
+            <h3>Mean RUL (h)</h3>
+            <svg id="live-remaining" viewBox="0 0 222 104" role="img" aria-label="Mean remaining time to failure given survival to each part age"></svg>
+            <p class="part-metric-values"><span class="age">Age <strong id="live-remaining-age"></strong></span><span class="block">Block <strong id="live-remaining-block"></strong></span></p>
           </div>
         </div>
+        <p class="part-age-key">
+          <b>Current part age</b>
+          <span class="age"><i aria-hidden="true"></i>Age <strong id="live-part-age-age"></strong></span>
+          <span class="block"><i aria-hidden="true"></i>Block <strong id="live-part-age-block"></strong></span>
+        </p>
+        <p class="small">Conditional reliability looks ahead from each part’s current age. Mean remaining useful life (RUL) is the expected time until that part fails if it stays in service.</p>
+        <p class="small" id="live-metrics-note" hidden>All failure probability is at the marked age, where there is no finite hazard rate.</p>
         <div class="timeline-controls">
           <button type="button" id="timeline-play">Play</button>
-          <button type="button" id="timeline-step">Next event</button>
-          <button type="button" id="timeline-restart">Restart</button>
+          <label for="timeline-scrub">Elapsed simulation time</label>
           <strong class="timeline-clock">Hour <span id="timeline-time">0</span></strong>
-          <div class="timeline-seek">
-            <label for="timeline-scrub">Elapsed simulation time</label>
-            <input id="timeline-scrub" type="range" min="0" max="6" step="any" value="0" aria-valuetext="0 h">
-          </div>
         </div>
         <div class="timeline-chart">
+          <div class="timeline-seek">
+            <input id="timeline-scrub" type="range" min="0" max="6" step="any" value="0" aria-valuetext="0 h">
+          </div>
           <div class="timeline-lanes" aria-hidden="true"><span class="age">Age</span><span class="block">Block</span></div>
           <svg id="timeline-plot" height="96" role="img" aria-label="Age and block timelines with completed, upcoming and cancelled bookings"></svg>
         </div>
@@ -825,8 +827,6 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
   byId('inputs').addEventListener('input', queueUpdate);
   byId('inputs').addEventListener('reset', queueUpdate);
   byId('breakdown-units').addEventListener('input', queueUpdate);
-  byId('timeline-mode').addEventListener('change', queueUpdate);
-  byId('timeline-point').addEventListener('input', queueUpdate);
   update();
 </script>
 <script>
@@ -834,22 +834,54 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     const mode = byId('timeline-mode');
     const resample = byId('timeline-resample');
     const play = byId('timeline-play');
-    const step = byId('timeline-step');
     const scrub = byId('timeline-scrub');
     const chart = byId('timeline-plot');
+    const chartStyle = getComputedStyle(chart);
+    const plotStart = parseFloat(chartStyle.getPropertyValue('--plot-start'));
+    const plotEnd = 100 - parseFloat(chartStyle.getPropertyValue('--plot-end'));
     const draws = [];
     const lanes = [
       { id: 'age', label: 'Age', y: 18, events: [] },
       { id: 'block', label: 'Block', y: 54, events: [] }
     ];
     let interval, endHour, ticks, eventHours;
-    let firstPart, laterPart, partAgeEnd, hazardMax, meanMax, location;
+    let firstPart, laterPart, partAgeEnd, hazardMax, meanMax, remainingMax, location;
+    let remainingCurves;
     let hour = 0;
     let timer;
     let lastEventHour, wasComplete;
 
-    const x = time => (2 + 95 * time / endHour) + '%';
+    const x = time => (plotStart + (plotEnd - plotStart) * time / endHour) + '%';
     const hourLabel = time => number(time, 3);
+    const percent = value => number(100 * value, 1) + '%';
+
+    function partLifetime(beta, eta, gamma, fixed) {
+      if (fixed !== null) {
+        return {
+          ...fixedLife(fixed),
+          conditionalSurvival: (age, ahead) => Number(ahead < fixed - age),
+          remainingMean: age => Math.max(0, fixed - age)
+        };
+      }
+      const life = weibull(beta, eta, gamma);
+      const cumulativeHazard = age => (Math.max(age - gamma, 0) / eta) ** beta;
+      const conditionalSurvival = (age, ahead) => Math.exp(cumulativeHazard(age) - cumulativeHazard(age + ahead));
+      function remainingMean(age) {
+        if (age <= gamma) return life.mean - age;
+        if (beta === 1) return eta;
+        // Integrate the conditional survival curve up to a survival probability of exp(-40).
+        // A log time coordinate resolves both short residual lives and decreasing-hazard tails.
+        const tailAge = gamma + eta * (cumulativeHazard(age) + 40) ** (1 / beta);
+        const end = Math.log1p((tailAge - age) / eta);
+        const steps = 192;
+        const width = end / steps;
+        const integrand = z => conditionalSurvival(age, eta * Math.expm1(z)) * eta * Math.exp(z);
+        let sum = integrand(0) + integrand(end);
+        for (let i = 1; i < steps; i++) sum += (i % 2 ? 4 : 2) * integrand(i * width);
+        return sum * width / 3;
+      }
+      return { ...life, conditionalSurvival, remainingMean };
+    }
 
     function configureRun() {
       const scripted = mode.value === 'fixed';
@@ -864,13 +896,19 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
 
       const firstLifetime = 0.6 * interval;
       const laterLifetime = 1.6 * interval;
-      firstPart = scripted ? fixedLife(firstLifetime) : point ? fixedLife(point) : weibull(beta, eta, gamma);
-      laterPart = scripted ? fixedLife(laterLifetime) : firstPart;
+      firstPart = partLifetime(beta, eta, gamma, scripted ? firstLifetime : point);
+      laterPart = scripted ? partLifetime(beta, eta, gamma, laterLifetime) : firstPart;
       meanMax = 1.12 * Math.max(firstPart.mean, laterPart.mean);
       partAgeEnd = Math.max(Number(byId('plot-end').value), interval, meanMax);
       // A decreasing Weibull hazard can diverge at γ. Use a finite chart scale and clip the curve.
       hazardMax = firstPart.hazard
         ? Math.max(.01, firstPart.hazard(partAgeEnd), firstPart.hazard(gamma + .03 * eta)) : 1;
+      remainingCurves = new Map([...new Set([firstPart, laterPart])].map(life => [
+        life, life.hazard
+          ? sample(0, partAgeEnd, 81, life.remainingMean)
+          : [[0, life.mean], [life.mean, 0]]
+      ]));
+      remainingMax = 1.12 * Math.max(...[...remainingCurves.values()].flat().map(([, value]) => value));
       scrub.max = endHour;
       const lifetimeAt = scripted ? index => index === 0 ? firstLifetime : laterLifetime
         : point ? () => point : index => {
@@ -898,13 +936,35 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         ? 'The first part fails 60% of the way to the first booking. Later parts live 160% of the planned interval, so they reach their bookings.'
         : point ? 'All lifetime probability is at one age. A booking at that age counts as one scheduled replacement.'
         : 'Both policies use the same Weibull draw for each installation number. Change β to compare shapes using those draws, or choose New sample for fresh draws.');
-      show('live-metrics-note', firstPart.hazard
-        ? 'MTTF is the mean lifetime measured from installation.'
-        : 'MTTF equals the fixed lifetime. All failure probability is at the marked age, where there is no finite hazard rate.');
+      byId('live-metrics-note').hidden = Boolean(firstPart.hazard);
       lastEventHour = undefined;
       wasComplete = undefined;
       showTime(0);
       pause();
+    }
+
+    function renderPartPlot(id, { max, percentage = false, axis = 'Part age (h)', curves, markers, atoms = [] }) {
+      const left = 37, right = 208, top = 9, bottom = 70;
+      const x = value => left + (right - left) * value / partAgeEnd;
+      const y = value => bottom - (bottom - top) * Math.max(0, Math.min(1, value / max));
+      const vertical = (at, color, dash = '') => '<line x1="' + x(at) + '" x2="' + x(at) + '" y1="' + top +
+        '" y2="' + bottom + '" stroke="' + color + '" stroke-width="2"' + dash;
+      const lines = curves.map(({ points, color, dash = '' }) => '<polyline fill="none" stroke="' + color +
+        '" stroke-width="2" points="' + points.map(([time, value]) => x(time) + ',' + y(value)).join(' ') + '"' + dash + '/>');
+      const failureAges = atoms.map(age => vertical(age, 'var(--purple)', ' stroke-dasharray="2 2"') +
+        ' class="failure-age"><title>All failure probability at ' + ageText(age) + '</title></line>');
+      const guides = markers.map(({ policy, age, at, value, reading, color, dash }) =>
+        '<g data-policy="' + policy + '" data-part-age="' + age + '"><title>' + reading + '</title>' +
+        vertical(at, color, dash) + '/><circle cx="' + x(at) + '" cy="' + y(value) + '" r="' + (policy === 'age' ? 4 : 2.6) +
+        '" fill="' + color + '" stroke="white" stroke-width="1"/></g>');
+      const axes = '<path d="M' + left + ' ' + top + 'H' + right + ' M' + left + ' ' + (top + bottom) / 2 + 'H' + right +
+        '" stroke="var(--line)"/><path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right +
+        '" stroke="var(--muted)" fill="none"/>';
+      const labels = '<text x="33" y="13" text-anchor="end">' + (percentage ? '100%' : number(max, 2)) + '</text>' +
+        '<text x="33" y="74" text-anchor="end">0</text><text x="37" y="84" text-anchor="middle">0</text>' +
+        '<text x="208" y="84" text-anchor="end">' + number(partAgeEnd, 1) + '</text>' +
+        '<text x="123" y="100" text-anchor="middle">' + axis + '</text>';
+      byId('live-' + id).innerHTML = axes + lines.join('') + failureAges.join('') + guides.join('') + labels;
     }
 
     function drawPartMetrics() {
@@ -918,61 +978,50 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         return { id, label, age, life, color, dash };
       });
       const lives = [...new Set(parts.map(part => part.life))];
-      const left = 37, right = 208, top = 9, bottom = 70;
-      const xAge = age => left + (right - left) * age / partAgeEnd;
       const diagnostics = [
         { id: 'hazard', max: hazardMax, color: 'var(--purple)', get: (life, age) => life.hazard?.(age) ?? 0,
-          format: value => Number.isFinite(value) ? number(value, 2) : 'Unbounded' },
+          format: value => Number.isFinite(value) ? number(value, 2) : 'Unbounded',
+          points: life => life.hazard
+            ? [[0, 0], [location, 0], ...sample(location, partAgeEnd, 81, life.hazard)] : [[0, 0], [life.mean, 0]] },
         { id: 'reliability', max: 1, color: 'var(--green)', get: (life, age) => life.survival(age),
-          format: value => number(100 * value, 1) + '%' },
-        { id: 'mttf', max: meanMax, color: 'var(--muted)', get: life => life.mean, format: ageText }
+          format: percent, points: life => life.hazard
+            ? sample(0, partAgeEnd, 81, life.survival) : [[0, 1], [life.mean, 1], [life.mean, 0], [partAgeEnd, 0]] },
+        { id: 'mttf', max: meanMax, color: 'var(--muted)', get: life => life.mean, format: ageText,
+          points: life => [[0, life.mean], [partAgeEnd, life.mean]] },
+        { id: 'remaining', max: remainingMax, color: 'var(--muted)', get: (life, age) => life.remainingMean(age),
+          format: ageText, points: life => remainingCurves.get(life) }
       ];
-      for (const { id, max, color, get, format } of diagnostics) {
-        const y = value => bottom - (bottom - top) * Math.max(0, Math.min(1, value / max));
-        const curves = lives.map(life => {
-          let points;
-          let atom = '';
-          if (!life.hazard && id === 'hazard') {
-            points = [[0, 0], [life.mean, 0]];
-            atom = '<line class="failure-age" x1="' + xAge(life.mean) + '" x2="' + xAge(life.mean) +
-              '" y1="' + top + '" y2="' + bottom + '" stroke="' + color + '" stroke-width="2" stroke-dasharray="2 2">' +
-              '<title>All failure probability at ' + ageText(life.mean) + '</title></line>';
-          } else if (!life.hazard && id === 'reliability') {
-            points = [[0, 1], [life.mean, 1], [life.mean, 0], [partAgeEnd, 0]];
-          } else if (id === 'hazard') {
-            points = [[0, 0], [location, 0], ...sample(location, partAgeEnd, 81, life.hazard)];
-          } else {
-            points = sample(0, partAgeEnd, 81, age => get(life, age));
-          }
-          return '<polyline fill="none" stroke="' + color + '" stroke-width="2" points="' +
-            points.map(([age, value]) => xAge(age) + ',' + y(value)).join(' ') + '"/>' + atom;
-        }).join('');
+      for (const { id, max, color, get, format, points } of diagnostics) {
+        const curves = lives.map(life => ({ points: points(life), color }));
         const markers = parts.map(({ id: policy, label, age, life, color, dash }) => {
           const value = get(life, age);
           const reading = id === 'hazard' && !life.hazard && age >= life.mean ? 'Point mass' : format(value);
           show('live-' + id + '-' + policy, reading);
-          const x = xAge(age);
-          const dot = '<circle cx="' + x + '" cy="' + y(value) + '" r="' + (policy === 'age' ? 4 : 2.6) +
-            '" fill="' + color + '" stroke="white" stroke-width="1"/>';
-          return '<g data-policy="' + policy + '" data-part-age="' + age + '"><title>' + label + ' policy, part age ' +
-            ageText(age) + ' · ' + reading + '</title><line x1="' + x + '" x2="' + x + '" y1="' + top +
-            '" y2="' + bottom + '" stroke="' + color + '" stroke-width="2"' + dash + '/>' + dot + '</g>';
-        }).join('');
-        const highest = id === 'reliability' ? '100%' : number(max, 2);
-        const axes = '<path d="M' + left + ' ' + top + 'H' + right + ' M' + left + ' ' + (top + bottom) / 2 + 'H' + right +
-          '" stroke="var(--line)"/><path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right +
-          '" stroke="var(--muted)" fill="none"/>';
-        const labels = '<text x="33" y="13" text-anchor="end">' + highest + '</text>' +
-          '<text x="33" y="74" text-anchor="end">0</text><text x="37" y="84" text-anchor="middle">0</text>' +
-          '<text x="208" y="84" text-anchor="end">' + number(partAgeEnd, 1) + '</text>' +
-          '<text x="123" y="100" text-anchor="middle">Part age (h)</text>';
-        byId('live-' + id).innerHTML = axes + curves + markers + labels;
+          return { policy, age, at: age, value, color, dash, reading: label + ' at part age ' + ageText(age) + ' · ' + reading };
+        });
+        const atoms = id === 'hazard' ? lives.filter(life => !life.hazard).map(life => life.mean) : [];
+        renderPartPlot(id, { max, percentage: id === 'reliability', curves, markers, atoms });
       }
+      const ahead = 1;
+      const curves = parts.map(({ age, life, color, dash }) => {
+        const remaining = life.mean - age;
+        const points = life.hazard
+          ? sample(0, partAgeEnd, 81, extra => life.conditionalSurvival(age, extra))
+          : [[0, 1], [remaining, 1], [remaining, 0], [partAgeEnd, 0]];
+        return { points, color, dash };
+      });
+      const markers = parts.map(({ id: policy, label, age, life, color, dash }) => {
+        const value = life.conditionalSurvival(age, ahead);
+        const reading = percent(value);
+        show('live-conditional-' + policy, reading);
+        return { policy, age, at: ahead, value, color, dash, reading: label + ' at +1 h · ' + reading };
+      });
+      renderPartPlot('conditional', { max: 1, percentage: true, axis: 'More hours in service', curves, markers });
     }
 
     function upcomingBookings(policy, next, y) {
       const isAge = policy === 'age';
-      const labelTimes = 0.95 * chart.clientWidth * interval / endHour >= 54;
+      const labelTimes = (plotEnd - plotStart) / 100 * chart.clientWidth * interval / endHour >= 54;
       const bookings = [];
       for (let offset = 0; ; offset++) {
         const time = next + offset * interval;
@@ -1055,7 +1104,6 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       drawTimeline();
       drawPartMetrics();
       const complete = hour >= endHour;
-      step.disabled = complete;
       const latest = eventHours.findLast(time => time <= hour) ?? null;
       if (latest === lastEventHour && complete === wasComplete) return;
       lastEventHour = latest;
@@ -1084,16 +1132,9 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         if (hour >= endHour) pause();
       }, 110);
     });
-    step.addEventListener('click', () => {
-      showTime(eventHours.find(time => time > hour) ?? endHour);
-      pause();
-    });
+    scrub.addEventListener('pointerdown', pause);
     scrub.addEventListener('input', () => {
       showTime(scrub.valueAsNumber);
-      pause();
-    });
-    byId('timeline-restart').addEventListener('click', () => {
-      showTime(0);
       pause();
     });
     byId('planned').addEventListener('input', updateHistories);
