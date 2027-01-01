@@ -51,6 +51,7 @@
   .lifetime-summary{margin:0 0 .55rem}
   .lifetime-summary strong{color:#183c71}
   .timeline-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin:.7rem 0}
+  .timeline-controls label{justify-content:flex-start}
   .timeline-controls button:disabled{opacity:.55;cursor:default}
   .timeline-controls strong{font-variant-numeric:tabular-nums}
   .timeline-chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45rem}
@@ -61,6 +62,8 @@
   .timeline-event{margin-bottom:.75rem}
   .timeline-tables{display:grid;gap:.7rem 1.25rem}
   .timeline-tables h3{font-size:1rem;margin:0 0 .25rem}
+  .timeline-history{max-height:16rem;overflow:auto}
+  .timeline-history thead{position:sticky;top:0;background:#fff}
   .timeline-tables .compare-table{margin:0}
   .timeline-tables .compare-table tbody th{width:auto;font-weight:500}
   .timeline-tables td:first-child{text-align:left}
@@ -82,7 +85,7 @@
   <h1>Compare age and block replacement</h1>
   <p>The cost plots use the same Weibull lifetime model and replacement costs for both policies. Each change is instantaneous and installs an independent new part.</p>
   <nav class="links small" aria-label="Related labs and slides">
-    <a href="#replacement-timeline">Timeline animation</a>
+    <a href="#replacement-timeline">Replacement simulation</a>
     <a href="Day-16-Age-Policy-Lab.html">Age replacement lab</a>
     <a href="Day-16-Block-Cost-Lab.html">Block replacement lab</a>
     <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=28">Related lecture slide</a>
@@ -107,15 +110,25 @@
       </fieldset>
       <label for="age"><span>Planned interval <i>t</i><sub>p</sub></span> <output id="age-read" for="age"></output></label>
       <input type="range" id="age" min=".25" max="24" step=".05" value="1.5">
-      <label class="range-control" for="plot-end">Plot range <select id="plot-end" name="plot-range">
+      <label class="range-control" for="plot-end">Plot and simulation range <select id="plot-end" name="plot-range">
         <option value="6" selected>0–6 h</option><option value="12">0–12 h</option><option value="24">0–24 h</option>
       </select></label>
       <button type="reset">Reset</button>
     </form>
     <div class="results">
       <section class="card" id="replacement-timeline" aria-labelledby="timeline-heading">
-        <h2 id="timeline-heading">What happens to the booking after a failure?</h2>
-        <p class="small">This demo uses a fixed 5 h planned interval. The first part fails at age 3 h. Each later part lasts 8 h. The tables use the replacement costs from the sliders.</p>
+        <h2 id="timeline-heading">Simulate age and block replacement</h2>
+        <div class="timeline-controls">
+          <label for="timeline-mode">Lifetime model
+            <select id="timeline-mode">
+              <option value="weibull" selected>Weibull simulation</option>
+              <option value="fixed">Fixed-lifetime example</option>
+            </select>
+          </label>
+          <button type="button" id="timeline-resample">New sample</button>
+        </div>
+        <p class="small" id="timeline-settings"></p>
+        <p class="small" id="timeline-description"></p>
         <div class="timeline-controls">
           <button type="button" id="timeline-play">Play</button>
           <button type="button" id="timeline-step">Next event</button>
@@ -137,18 +150,24 @@
           <div>
             <h3 class="age" id="age-history">Age policy</h3>
             <p class="small" id="timeline-age-booking"></p>
-            <table class="compare-table" aria-labelledby="age-history">
-              <thead><tr><th scope="col">Replacement and part age</th><th scope="col">Cost paid</th><th scope="col">Time to next booking</th></tr></thead>
-              <tbody id="timeline-age-history"></tbody>
-            </table>
+            <p class="small" id="timeline-age-total"></p>
+            <div class="timeline-history" tabindex="0" role="region" aria-label="Age replacement history">
+              <table class="compare-table" aria-labelledby="age-history">
+                <thead><tr><th scope="col">Replacement and part age</th><th scope="col">Cost paid</th><th scope="col">Time to next booking</th></tr></thead>
+                <tbody id="timeline-age-history"></tbody>
+              </table>
+            </div>
           </div>
           <div>
             <h3 class="block" id="block-history">Block policy</h3>
             <p class="small" id="timeline-block-booking"></p>
-            <table class="compare-table" aria-labelledby="block-history">
-              <thead><tr><th scope="col">Replacement and part age</th><th scope="col">Cost paid</th><th scope="col">Time to next booking</th></tr></thead>
-              <tbody id="timeline-block-history"></tbody>
-            </table>
+            <p class="small" id="timeline-block-total"></p>
+            <div class="timeline-history" tabindex="0" role="region" aria-label="Block replacement history">
+              <table class="compare-table" aria-labelledby="block-history">
+                <thead><tr><th scope="col">Replacement and part age</th><th scope="col">Cost paid</th><th scope="col">Time to next booking</th></tr></thead>
+                <tbody id="timeline-block-history"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -558,94 +577,142 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
 </script>
 <script>
   {
-    const plannedInterval = 5;
-    const firstLifetime = 3;
-    const laterLifetime = 8;
-    const endHour = firstLifetime + plannedInterval;
-    const axisEnd = endHour + plannedInterval + 1;
+    const example = { interval: 5, firstLifetime: 3, laterLifetime: 8, end: 8, axisEnd: 14 };
+    const mode = byId('timeline-mode');
+    const resample = byId('timeline-resample');
     const play = byId('timeline-play');
     const step = byId('timeline-step');
     const chart = byId('timeline-plot');
+    const draws = [];
+    const lanes = [
+      { id: 'age', label: 'Age', y: 18, events: [] },
+      { id: 'block', label: 'Block', y: 54, events: [] }
+    ];
+    let interval, endHour, axisEnd, ticks, eventHours;
     let hour = 0;
     let timer;
-    let lastEventHour = -1;
+    let lastEventHour, wasComplete;
 
-    function replacementHistory(resetOnFailure) {
+    function replacementHistory(resetOnFailure, lifetimeAt) {
       const events = [];
       let installed = 0;
-      let booking = plannedInterval;
-      let lifetime = firstLifetime;
-      while (Math.min(installed + lifetime, booking) <= endHour) {
-        const failure = installed + lifetime <= booking;
-        const time = failure ? installed + lifetime : booking;
-        const nextBooking = !failure || resetOnFailure ? time + plannedInterval : booking;
+      let booking = interval;
+      while (installed < endHour) {
+        const failureTime = installed + lifetimeAt(events.length);
+        const failure = failureTime < booking;
+        const time = failure ? failureTime : booking;
+        if (time > endHour) break;
+        // Round bookings so a calendar boundary lands on its nominal hour.
+        const nextBooking = !failure || resetOnFailure ? Number((time + interval).toFixed(10)) : booking;
         events.push({ time, failure, age: time - installed, booking, nextBooking });
         installed = time;
-        lifetime = laterLifetime;
         booking = nextBooking;
       }
       return events;
     }
 
-    const lanes = [
-      { id: 'age', y: 18, events: replacementHistory(true) },
-      { id: 'block', y: 54, events: replacementHistory(false) }
-    ];
-    const eventHours = [...new Set(lanes.flatMap(lane => lane.events.map(event => event.time)))].sort((a, b) => a - b);
     const x = time => (2 + 95 * time / axisEnd) + '%';
+    const hourLabel = time => number(time, 3);
+
+    function configureRun() {
+      const fixed = mode.value === 'fixed';
+      const beta = read('beta'), eta = read('eta'), gamma = read('gamma');
+      interval = fixed ? example.interval : read('age');
+      endHour = fixed ? example.end : Number(byId('plot-end').value);
+      axisEnd = fixed ? example.axisEnd : endHour;
+      ticks = fixed ? [0, example.firstLifetime, interval, endHour, 2 * interval, endHour + interval]
+        : Array.from({ length: 5 }, (_, index) => index * endHour / 4);
+
+      const lifetimeAt = fixed ? index => index === 0 ? example.firstLifetime : example.laterLifetime : index => {
+        // The two policies receive the same draw for the same installation number.
+        const u = draws[index] ??= Math.max(Number.EPSILON, Math.random());
+        return gamma + eta * (-Math.log1p(-u)) ** (1 / beta);
+      };
+      for (const lane of lanes) lane.events = replacementHistory(lane.id === 'age', lifetimeAt);
+      eventHours = [...new Set(lanes.flatMap(lane => lane.events.map(event => event.time)))].sort((a, b) => a - b);
+
+      resample.hidden = fixed;
+      show('timeline-settings', fixed
+        ? 'Planned interval 5 h · First lifetime 3 h · Later lifetimes 8 h'
+        : 'β = ' + number(beta) + ' · η = ' + ageText(eta) + ' · γ = ' + ageText(gamma) +
+          ' · Planned interval ' + ageText(interval) + ' · Run length ' + ageText(endHour));
+      show('timeline-description', fixed
+        ? 'Step through the same failure and two scheduled changes. Costs come from the sliders.'
+        : 'Both policies use the same Weibull draw for each installation number. Change β to compare shapes using those draws, or choose New sample for fresh draws. The timeline shows one run per policy.');
+      lastEventHour = undefined;
+      wasComplete = undefined;
+      showTime(0);
+      pause();
+    }
 
     function drawTimeline() {
-      const ticks = [0, firstLifetime, plannedInterval, endHour, 2 * plannedInterval, endHour + plannedInterval];
       const marks = ticks.map(time => '<line x1="' + x(time) + '" x2="' + x(time) + '" y1="7" y2="73" stroke="var(--line)" />' +
-        '<text x="' + x(time) + '" y="89" text-anchor="middle">' + time + '</text>');
+        '<text x="' + x(time) + '" y="89" text-anchor="middle">' + hourLabel(time) + '</text>');
       const cursor = '<line x1="' + x(hour) + '" x2="' + x(hour) + '" y1="3" y2="70" stroke="var(--muted)" stroke-dasharray="3 3" />';
       const tracks = lanes.map(({ id, y, events }) => {
         const seen = events.filter(event => event.time <= hour);
-        const next = seen.at(-1)?.nextBooking ?? plannedInterval;
-        show('timeline-' + id + '-booking', 'Next booking at hour ' + next + ' · ' + ageText(next - hour) + ' away');
+        const next = seen.at(-1)?.nextBooking ?? interval;
+        show('timeline-' + id + '-booking', 'Next booking at hour ' + hourLabel(next) + ' · ' + ageText(next - hour) + ' away');
         const line = '<line x1="' + x(0) + '" x2="' + x(axisEnd) + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)" stroke-width="2" />' +
           '<line x1="' + x(0) + '" x2="' + x(hour) + '" y1="' + y + '" y2="' + y + '" stroke="var(--' + (id === 'age' ? 'blue' : 'orange') + ')" stroke-width="3" />';
-        const bookingMark = '<circle cx="' + x(next) + '" cy="' + y + '" r="5" fill="white" stroke="var(--ink)" stroke-width="2" />';
-        const eventMarks = seen.map(event => {
-          if (!event.failure) return '<circle cx="' + x(event.time) + '" cy="' + y + '" r="5" fill="var(--orange)" />';
-          const change = '<text x="' + x(event.time) + '" y="' + (y + 6) + '" text-anchor="middle" style="fill:#a43740;font-size:22px;font-weight:700;paint-order:stroke;stroke:white;stroke-width:2">×</text>';
-          const cancelled = event.booking === event.nextBooking ? '' :
-            '<text x="' + x(event.booking) + '" y="' + (y + 5) + '" text-anchor="middle" style="fill:var(--muted);font-size:17px;paint-order:stroke;stroke:white;stroke-width:2">⊘</text>';
-          return change + cancelled;
+        const bookingMark = next <= axisEnd
+          ? '<circle cx="' + x(next) + '" cy="' + y + '" r="5" fill="white" stroke="var(--ink)" stroke-width="2" />' : '';
+        const cancelled = seen.findLast(event => event.failure && event.booking !== event.nextBooking)?.booking;
+        const cancelledMark = cancelled <= axisEnd
+          ? '<text x="' + x(cancelled) + '" y="' + (y + 5) + '" text-anchor="middle" style="fill:var(--muted);font-size:17px;paint-order:stroke;stroke:white;stroke-width:2">⊘</text>' : '';
+        const eventMarks = seen.map(({ failure, time }) => {
+          if (!failure) return '<circle cx="' + x(time) + '" cy="' + y + '" r="5" fill="var(--orange)" />';
+          return '<text x="' + x(time) + '" y="' + (y + 6) + '" text-anchor="middle" style="fill:#a43740;font-size:22px;font-weight:700;paint-order:stroke;stroke:white;stroke-width:2">×</text>';
         });
-        return line + bookingMark + eventMarks.join('');
+        return line + cancelledMark + eventMarks.join('') + bookingMark;
       });
       chart.innerHTML = marks.join('') + cursor + tracks.join('');
     }
 
     function updateHistories() {
+      const failureCharge = read('failed'), scheduledCharge = read('planned');
       for (const { id, events } of lanes) {
-        const rows = events.filter(event => event.time <= hour).map(({ time, failure, age, nextBooking }) =>
+        const seen = events.filter(event => event.time <= hour);
+        const failures = seen.filter(event => event.failure).length;
+        const scheduled = seen.length - failures;
+        show('timeline-' + id + '-total', failures + ' failed · ' + scheduled + ' scheduled · ' +
+          money(failures * failureCharge + scheduled * scheduledCharge) + ' total');
+        const rows = seen.map(({ time, failure, age, nextBooking }) =>
           '<tr><th scope="row">' + (failure ? 'Failure' : 'Scheduled') + ' · ' + ageText(age) +
-          '<br><span class="small">At hour ' + time + '</span></th><td>' + money(read(failure ? 'failed' : 'planned')) +
+          '<br><span class="small">At hour ' + hourLabel(time) + '</span></th><td>' + money(failure ? failureCharge : scheduledCharge) +
           '</td><td>' + ageText(nextBooking - time) + '</td></tr>');
         byId('timeline-' + id + '-history').innerHTML = rows.join('') + (rows.length ? '' : '<tr><td colspan="3">No replacements yet</td></tr>');
       }
     }
 
+    function describeEvent(time) {
+      if (time === null) return 'Both policies start with a booking at hour ' + hourLabel(interval) + '.';
+      const changes = lanes.flatMap(({ id, label, events }) => {
+        const event = events.find(change => change.time === time);
+        if (!event) return [];
+        if (!event.failure) return label + ' makes a scheduled change at part age ' + ageText(event.age) + '.';
+        return id === 'age'
+          ? 'Age replaces a failed part and moves its booking from hour ' + hourLabel(event.booking) +
+            ' to hour ' + hourLabel(event.nextBooking) + '.'
+          : 'Block replaces a failed part and keeps its booking at hour ' + hourLabel(event.booking) + '.';
+      });
+      return 'Hour ' + hourLabel(time) + ' · ' + changes.join(' ');
+    }
+
     function showTime(nextHour) {
       hour = nextHour;
-      show('timeline-time', number(hour, 1));
+      show('timeline-time', hourLabel(hour));
       drawTimeline();
-      step.disabled = hour >= endHour;
-      const latest = eventHours.findLast(time => time <= hour) ?? 0;
-      if (latest === lastEventHour) return;
+      const complete = hour >= endHour;
+      step.disabled = complete;
+      const latest = eventHours.findLast(time => time <= hour) ?? null;
+      if (latest === lastEventHour && complete === wasComplete) return;
       lastEventHour = latest;
+      wasComplete = complete;
       updateHistories();
-      if (latest === 0) {
-        show('timeline-event', 'Both policies start with a booking at hour 5.');
-      } else if (latest === firstLifetime) {
-        show('timeline-event', 'Both replace the failed part at hour 3. Age moves its booking to hour 8. Block keeps hour 5.');
-      } else {
-        const lane = lanes.find(({ events }) => events.some(event => event.time === latest));
-        const event = lane.events.find(change => change.time === latest);
-        show('timeline-event', 'At hour ' + latest + ', ' + lane.id + ' makes a scheduled change and removes a ' + event.age + '-hour-old part.');
-      }
+      const ending = complete ? ' Run complete at hour ' + hourLabel(endHour) + '.' : '';
+      const message = complete && latest === null ? 'No replacements occurred.' : describeEvent(latest);
+      show('timeline-event', message + ending);
     }
 
     function pause() {
@@ -662,7 +729,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       if (hour >= endHour) showTime(0);
       play.textContent = 'Pause';
       timer = setInterval(() => {
-        showTime(Math.min(endHour, Math.round(hour * 10 + 1) / 10));
+        showTime(Math.min(endHour, hour + endHour / 90));
         if (hour >= endHour) pause();
       }, 110);
     });
@@ -676,7 +743,20 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     });
     byId('planned').addEventListener('input', updateHistories);
     byId('failed').addEventListener('input', updateHistories);
-    byId('inputs').addEventListener('reset', () => requestAnimationFrame(updateHistories));
-    showTime(0);
+    for (const id of ['beta', 'eta', 'gamma', 'age', 'plot-end']) {
+      byId(id).addEventListener('input', () => {
+        if (mode.value === 'weibull') configureRun();
+      });
+    }
+    byId('inputs').addEventListener('reset', () => requestAnimationFrame(() => {
+      if (mode.value === 'weibull') configureRun();
+      else updateHistories();
+    }));
+    mode.addEventListener('change', configureRun);
+    resample.addEventListener('click', () => {
+      draws.length = 0;
+      configureRun();
+    });
+    configureRun();
   }
 </script>
