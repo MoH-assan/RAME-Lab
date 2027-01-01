@@ -68,7 +68,11 @@
         <select id="model">
           <option value="lecture">Lecture example · bounded lifetime</option>
           <option value="weibull">Weibull · choose the hazard shape</option>
+          <option value="point">Deterministic · one lifetime</option>
         </select>
+        <label id="fixed-lifetime-fields" hidden>Common lifetime (h)
+          <input id="fixed-lifetime" type="number" min=".01" max="100" step=".01" value="1" required disabled>
+        </label>
         <div id="weibull" hidden>
           <div class="pair">
             <label for="shape">Shape β<input id="shape" type="number" min=".1" max="8" step=".1" value="2" required></label>
@@ -90,7 +94,7 @@
         <label for="spacing">Search spacing (h)<input id="spacing" type="number" min=".01" max="100" step=".01" value=".25" required></label>
         <label for="steps">Failure-count steps per block, m<input id="steps" type="number" min="2" max="256" step="1" value="64" required></label>
         <p class="small" id="fraction">Each failure-count step is 1/64 of its candidate block.</p>
-        <label class="comparison-toggle" for="enable-reference"><input id="enable-reference" type="checkbox" checked>Compare a fine-grid reference</label>
+        <label class="comparison-toggle" for="enable-reference"><input id="enable-reference" type="checkbox" checked><span id="enable-reference-label">Compare a fine-grid reference</span></label>
         <label id="reference-steps-label" for="reference-steps">Fine steps per block<input id="reference-steps" type="number" min="32" max="1024" step="1" value="512" required></label>
       </fieldset>
       <div class="actions">
@@ -109,9 +113,9 @@
       </div>
       <div id="reference-results" hidden>
         <div class="stats reference-stats" aria-live="polite">
-          <div class="stat">Best fine-grid block <output id="reference-best"></output></div>
-          <div class="stat">Fine-grid cost at best block <output id="reference-cost"></output></div>
-          <div class="stat">Fine step at best block <output id="reference-delta"></output></div>
+          <div class="stat"><span id="reference-best-label">Best fine-grid block</span> <output id="reference-best"></output></div>
+          <div class="stat"><span id="reference-rate-label">Fine-grid cost at best block</span> <output id="reference-cost"></output></div>
+          <div class="stat" id="reference-step-result">Fine step at best block <output id="reference-delta"></output></div>
         </div>
         <p class="small">Refine the search spacing to test nearby block lengths.</p>
       </div>
@@ -154,6 +158,52 @@
     </section>
   </div>
 </main>
+<script>
+// Point-mass lifetimes and the event rules shared by the Week 6 labs.
+function fixedLife(lifetime) {
+  return {
+    mean: lifetime,
+    survival: age => age < lifetime ? 1 : 0,
+    failure: age => age < lifetime ? 0 : 1,
+    scheduled: age => age <= lifetime ? 1 : 0,
+    duration: age => Math.min(age, lifetime)
+  };
+}
+
+function fixedFailuresBefore(time, lifetime) {
+  return Math.max(0, Math.ceil(time / lifetime - 1e-10) - 1);
+}
+
+function weibullLifetimeAt({ beta, eta, gamma }, uniform) {
+  return gamma + eta * (-Math.log1p(-uniform)) ** (1 / beta);
+}
+
+function newLifetimeDraws(settings) {
+  const values = [];
+  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, Math.random()));
+}
+
+function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, cycles = Infinity, onChange }) {
+  let time = 0;
+  let booking = interval;
+  let failures = 0, scheduled = 0, completed = 0;
+  while (time < horizon && completed < cycles) {
+    const failureTime = time + lifetimeAt(failures + scheduled);
+    // A booking at the same instant is counted as one scheduled change.
+    const failure = failureTime < booking - 1e-10;
+    const change = failure ? failureTime : booking;
+    if (change > horizon) break;
+    const nextBooking = block && failure ? booking : Number((change + interval).toFixed(10));
+    if (failure) failures++;
+    else scheduled++;
+    if (!block || !failure) completed++;
+    if (onChange) onChange({ time: change, failure, age: change - time, booking, nextBooking });
+    time = change;
+    booking = nextBooking;
+  }
+  return { time: Number.isFinite(horizon) ? horizon : time, failures, scheduled };
+}
+</script>
 <script>
   const byId = id => document.getElementById(id);
   const settings = byId("settings");
@@ -204,7 +254,8 @@
     return candidates;
   }
 
-  function drawChart(candidates, best, referenceBest, showLong, longBest) {
+  function drawChart(candidates, best, referenceBest, showLong, longBest, point) {
+    const referenceName = point ? "Best exact block" : "Best fine-grid block";
     const plot = byId("plot");
     const left = 83, right = 666, top = 22, bottom = 277;
     const minX = candidates[0].time, maxX = candidates.at(-1).time;
@@ -240,16 +291,16 @@
       <circle cx="${x(best.time)}" cy="${y(best.cost)}" r="6.5" fill="var(--teal)" stroke="#fff" stroke-width="2.5">
         <title>Best time-grid block · ${fixed(best.time)} h · ${dollars(best.cost)}/h</title></circle>
       ${referenceBest ? `<circle cx="${x(referenceBest.time)}" cy="${y(referenceBest.referenceCost)}" r="8" fill="none" stroke="var(--purple)" stroke-width="2">
-        <title>Best fine-grid block · ${fixed(referenceBest.time)} h · ${dollars(referenceBest.referenceCost)}/h</title></circle>` : ""}
+        <title>${referenceName} · ${fixed(referenceBest.time)} h · ${dollars(referenceBest.referenceCost)}/h</title></circle>` : ""}
       ${longBest ? `<rect x="${x(longBest.time) - 4}" y="${y(longBest.longCost) - 4}" width="8" height="8"
         fill="#fff" stroke="var(--orange)" stroke-width="2">
         <title>Best long-block candidate · ${fixed(longBest.time)} h · ${dollars(longBest.longCost)}/h</title></rect>` : ""}`;
-    plot.setAttribute("aria-label", `Costs at ${candidates.length} candidate lengths. Best time-grid block ${fixed(best.time)} hours.${referenceBest ? " Best fine-grid block " + fixed(referenceBest.time) + " hours." : ""}`);
+    plot.setAttribute("aria-label", `Costs at ${candidates.length} candidate lengths. Best time-grid block ${fixed(best.time)} hours.${referenceBest ? " " + referenceName + " " + fixed(referenceBest.time) + " hours." : ""}`);
   }
 
   function renderResults() {
     if (!latestSearch) return;
-    const {rows, best, referenceBest, referenceSteps, mu, planned} = latestSearch;
+    const {rows, best, referenceBest, referenceSteps, point, mu, planned} = latestSearch;
     const showLong = showLongBlock.checked && rows.every(row => Number.isFinite(row.longCost));
     const longBest = showLong && (planned > 0 || rows.length === 1) ? rows.at(-1) : null;
     byId("long-results").hidden = !showLong;
@@ -263,7 +314,13 @@
     if (referenceBest) {
       output("reference-best", `${fixed(referenceBest.time)} h`);
       output("reference-cost", `${dollars(referenceBest.referenceCost)}/h`);
-      output("reference-delta", `${fixed(referenceBest.time / referenceSteps, 6)} h`);
+      byId("reference-step-result").hidden = Boolean(point);
+      if (!point) output("reference-delta", `${fixed(referenceBest.time / referenceSteps, 6)} h`);
+      output("reference-key", point ? "Exact point-mass reference" : "Fine-grid reference");
+      output("reference-best-label", point ? "Best exact block" : "Best fine-grid block");
+      output("reference-rate-label", point ? "Exact cost at best block" : "Fine-grid cost at best block");
+      output("reference-mean-heading", point ? "Exact failures" : "Fine-grid failures");
+      output("reference-cost-heading", point ? "Exact cost ($/h)" : "Fine-grid cost ($/h)");
     }
     if (showLong) {
       output("long-best", longBest ? `${fixed(longBest.time)} h` : "All lengths tie");
@@ -278,20 +335,25 @@
       <td>${fixed(row.time)}</td><td>${fixed(row.delta, 6)}</td><td>${fixed(row.mean, 5)}</td><td>${row.cost.toFixed(3)}</td>
       ${referenceBest ? `<td>${fixed(row.referenceMean, 5)}</td><td>${row.referenceCost.toFixed(3)}</td>` : ""}
       ${showLong ? `<td>${fixed(row.longMean, 5)}</td><td>${row.longCost.toFixed(3)}</td>` : ""}</tr>`).join("");
-    drawChart(rows, best, referenceBest, showLong, longBest);
+    drawChart(rows, best, referenceBest, showLong, longBest, point);
   }
 
   function updateControls() {
     const reference = byId("enable-reference").checked;
-    byId("reference-steps-label").hidden = !reference;
-    byId("reference-steps").disabled = !reference;
+    const point = byId("model").value === "point";
+    byId("reference-steps-label").hidden = !reference || point;
+    byId("reference-steps").disabled = !reference || point;
+    output("enable-reference-label", point ? "Compare the exact count" : "Compare a fine-grid reference");
+    byId("fixed-lifetime-fields").hidden = !point;
+    byId("fixed-lifetime").disabled = !point;
     const lecture = byId("model").value === "lecture";
-    byId("weibull").hidden = lecture;
-    byId("shape").disabled = lecture;
-    byId("scale").disabled = lecture;
+    byId("weibull").hidden = lecture || point;
+    byId("shape").disabled = lecture || point;
+    byId("scale").disabled = lecture || point;
     const shape = byId("shape").valueAsNumber;
     const steps = byId("steps").valueAsNumber;
-    output("hazard", lecture ? "Increasing hazard. The lecture density is f(u) = u/3 up to √6 h." :
+    output("hazard", point ? "All probability is at the common lifetime. A booking at the failure instant counts as scheduled."
+      : lecture ? "Increasing hazard. The lecture density is f(u) = u/3 up to √6 h." :
       Number.isFinite(shape) ? `Weibull hazard ${shape < 1 ? "decreases" : shape > 1 ? "increases" : "is constant"} with age.` : "Enter a Weibull shape.");
     output("fraction", Number.isInteger(steps) && steps >= 2 ?
       `Each failure-count step is 1/${steps} of its candidate block.` : "Enter at least two failure-count steps.");
@@ -302,13 +364,19 @@
     if (!settings.reportValidity()) return;
     const start = byId("start").valueAsNumber, end = byId("end").valueAsNumber;
     const spacing = byId("spacing").valueAsNumber, steps = byId("steps").valueAsNumber;
-    const referenceSteps = byId("enable-reference").checked ? byId("reference-steps").valueAsNumber : 0;
+    const point = byId("model").value === "point" ? byId("fixed-lifetime").valueAsNumber : null;
+    const reference = byId("enable-reference").checked;
+    const referenceSteps = reference && !point ? byId("reference-steps").valueAsNumber : 0;
     const planned = byId("planned").valueAsNumber, failed = byId("failed").valueAsNumber;
     if (end < start) {
       output("status", "The longest block must be at least as long as the shortest block.");
       return;
     }
     const candidates = candidateLengths(start, end, spacing);
+    if (point > start && point < end && !candidates.some(t => Math.abs(t - point) < 1e-10)) {
+      candidates.push(point);
+      candidates.sort((a, b) => a - b);
+    }
     if (candidates.length > 1000) {
       output("status", "This search has more than 1,000 candidates. Increase the search spacing or narrow the range.");
       return;
@@ -323,29 +391,31 @@
     }
     const shape = byId("shape").valueAsNumber, scale = byId("scale").valueAsNumber;
     const lecture = byId("model").value === "lecture";
-    const mu = lecture ? 2 * Math.sqrt(6) / 3 : scale * gamma(1 + 1 / shape);
+    const mu = point ?? (lecture ? 2 * Math.sqrt(6) / 3 : scale * gamma(1 + 1 / shape));
     const cdf = lecture
       ? u => Math.min(u * u / 6, 1)
       : u => -Math.expm1(-((u / scale) ** shape));
     const rows = candidates.map(time => {
-      const mean = renewalMean(time, steps, cdf);
+      const delta = time / steps;
+      const mean = point ? fixedFailuresBefore(time, Math.ceil(point / delta - 1e-10) * delta)
+        : renewalMean(time, steps, cdf);
       const row = {
         time, delta: time / steps, mean, cost: (planned + failed * mean) / time,
         longMean: time / mu, longCost: planned / time + failed / mu
       };
-      if (referenceSteps) {
-        row.referenceMean = renewalMean(time, referenceSteps, cdf);
+      if (reference) {
+        row.referenceMean = point ? fixedFailuresBefore(time, point) : renewalMean(time, referenceSteps, cdf);
         row.referenceCost = (planned + failed * row.referenceMean) / time;
       }
       return row;
     });
-    if (rows.some(row => !Number.isFinite(row.cost) || (referenceSteps && !Number.isFinite(row.referenceCost)))) {
+    if (rows.some(row => !Number.isFinite(row.cost) || (reference && !Number.isFinite(row.referenceCost)))) {
       output("status", "The cost is too large to plot. Enter smaller replacement charges.");
       return;
     }
     const best = rows.reduce((lowest, row) => row.cost < lowest.cost ? row : lowest);
-    const referenceBest = referenceSteps ? rows.reduce((lowest, row) => row.referenceCost < lowest.referenceCost ? row : lowest) : null;
-    latestSearch = {rows, best, referenceBest, referenceSteps, mu, planned};
+    const referenceBest = reference ? rows.reduce((lowest, row) => row.referenceCost < lowest.referenceCost ? row : lowest) : null;
+    latestSearch = {rows, best, referenceBest, referenceSteps, point, mu, planned};
     output("best", `${fixed(best.time)} h`);
     output("cost", `${dollars(best.cost)}/h`);
     output("inner", `${fixed(best.delta, 6)} h`);

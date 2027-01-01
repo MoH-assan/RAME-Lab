@@ -68,7 +68,11 @@
         <select id="model">
           <option value="lecture">Lecture example · bounded lifetime</option>
           <option value="weibull">Weibull</option>
+          <option value="point">Deterministic · one lifetime</option>
         </select>
+        <label id="fixed-lifetime-fields" hidden>Common lifetime (h)
+          <input id="fixed-lifetime" type="number" min=".25" max="40" step=".01" value="2" required disabled>
+        </label>
         <div id="weibull-fields" hidden>
           <div class="pair">
             <label>Shape β<input id="shape" type="number" min=".4" max="8" step=".1" value="2" required></label>
@@ -100,7 +104,7 @@
         <div class="metric">Long-block correction c <output id="correction"></output></div>
       </div>
       <p class="small" id="model-note"></p>
-      <p class="small">For long blocks, H(t) − t/μ approaches c = (σ² − μ²)/(2μ²).</p>
+      <p class="small" id="correction-note"></p>
       <div class="chart-tools">
         <label>Show<select id="chart-view"><option value="count">Expected failures</option><option value="cdf">Lifetime CDF</option></select></label>
         <label class="check"><input id="first-two" type="checkbox" checked>Zoom to first 2 h</label>
@@ -108,12 +112,12 @@
       </div>
       <svg id="curve" viewBox="0 0 700 310" role="img" aria-label="Comparison across block lengths"></svg>
       <div class="key small" id="curve-key">
-        <span>Fine-grid reference</span><span class="coarse">Time grid</span><span class="long">Long-block t/μ</span>
+        <span id="reference-label">Fine-grid reference</span><span class="coarse">Time grid</span><span class="long">Long-block t/μ</span>
       </div>
       <p id="probe-values" class="small" aria-live="polite"></p>
     </section>
   </div>
-  <section class="panel maps" aria-labelledby="maps-title">
+  <section class="panel maps" id="weibull-maps" aria-labelledby="maps-title">
     <h2 id="maps-title">Relative cost error of the long-block approximation</h2>
     <p class="small">Each map varies one Weibull moment from 0.5 to 1.5 times its baseline. The dotted line marks that baseline. The other moment and the replacement costs stay fixed.</p>
     <p class="small">Relative error = |long-block cost per hour − fine-grid cost per hour| ÷ fine-grid cost per hour.</p>
@@ -133,6 +137,52 @@
     <p class="small" id="map-note"></p>
   </section>
 </main>
+<script>
+// Point-mass lifetimes and the event rules shared by the Week 6 labs.
+function fixedLife(lifetime) {
+  return {
+    mean: lifetime,
+    survival: age => age < lifetime ? 1 : 0,
+    failure: age => age < lifetime ? 0 : 1,
+    scheduled: age => age <= lifetime ? 1 : 0,
+    duration: age => Math.min(age, lifetime)
+  };
+}
+
+function fixedFailuresBefore(time, lifetime) {
+  return Math.max(0, Math.ceil(time / lifetime - 1e-10) - 1);
+}
+
+function weibullLifetimeAt({ beta, eta, gamma }, uniform) {
+  return gamma + eta * (-Math.log1p(-uniform)) ** (1 / beta);
+}
+
+function newLifetimeDraws(settings) {
+  const values = [];
+  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, Math.random()));
+}
+
+function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, cycles = Infinity, onChange }) {
+  let time = 0;
+  let booking = interval;
+  let failures = 0, scheduled = 0, completed = 0;
+  while (time < horizon && completed < cycles) {
+    const failureTime = time + lifetimeAt(failures + scheduled);
+    // A booking at the same instant is counted as one scheduled change.
+    const failure = failureTime < booking - 1e-10;
+    const change = failure ? failureTime : booking;
+    if (change > horizon) break;
+    const nextBooking = block && failure ? booking : Number((change + interval).toFixed(10));
+    if (failure) failures++;
+    else scheduled++;
+    if (!block || !failure) completed++;
+    if (onChange) onChange({ time: change, failure, age: change - time, booking, nextBooking });
+    time = change;
+    booking = nextBooking;
+  }
+  return { time: Number.isFinite(horizon) ? horizon : time, failures, scheduled };
+}
+</script>
 <script>
   const byId = id => document.getElementById(id);
   const output = (id, value) => { byId(id).textContent = value; };
@@ -262,7 +312,8 @@
     const end = byId("first-two").checked ? 2 : horizon;
     probe.max = end;
     const t = Math.min(probe.valueAsNumber, end);
-    const valueAt = cdfMode ? distribution.cdf : time => fineAt(fineGrid, time);
+    const point = distribution.point;
+    const valueAt = cdfMode ? distribution.cdf : point ? time => Math.floor(time / point + 1e-10) : time => fineAt(fineGrid, time);
     const {mu} = distribution;
     const left = 77, right = 674, top = 20, bottom = 249;
     const max = cdfMode ? 1 : Math.max(end / mu, valueAt(end)) * 1.06;
@@ -273,6 +324,12 @@
       return `${x(time)},${y(valueAt(time))}`;
     }).join(" ");
     let coarsePath = `M${x(0)},${y(0)}`;
+    let exactPath = coarsePath;
+    if (point) {
+      const jumps = cdfMode ? Math.min(1, Math.floor(end / point + 1e-10)) : Math.floor(end / point + 1e-10);
+      for (let index = 1; index <= jumps; index++) exactPath += "H" + x(index * point) + "V" + y(index);
+      exactPath += "H" + x(end);
+    }
     if (!cdfMode) {
       for (let i = 1; i * timeGrid.step <= end + 1e-10; i++) {
         coarsePath += `H${x(i * timeGrid.step)}V${y(timeGrid.values[i])}`;
@@ -293,17 +350,18 @@
       <text transform="translate(19 135) rotate(-90)" text-anchor="middle">${cdfMode ? "Probability of failure" : "Expected failures"}</text>
       <line x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${bottom}" stroke="#718094" stroke-dasharray="3 4"/>
       ${cdfMode ? "" : `<line x1="${x(0)}" y1="${y(0)}" x2="${x(end)}" y2="${y(end / mu)}" stroke="var(--orange)" stroke-width="3" stroke-dasharray="8 5"/>`}
-      <polyline points="${referencePath}" fill="none" stroke="var(--blue)" stroke-width="3"/>
+      ${point ? '<path d="' + exactPath + '" fill="none" stroke="var(--blue)" stroke-width="3"/>'
+        : '<polyline points="' + referencePath + '" fill="none" stroke="var(--blue)" stroke-width="3"/>'}
       ${cdfMode ? "" : `<path d="${coarsePath}H${x(end)}" fill="none" stroke="var(--green)" stroke-width="3" stroke-dasharray="3 4"/>
         <circle cx="${x(t)}" cy="${y(gridAt(timeGrid, t))}" r="4.5" fill="var(--green)"/>
         <circle cx="${x(t)}" cy="${y(t / mu)}" r="4.5" fill="var(--orange)"/>`}
       <circle cx="${x(t)}" cy="${y(valueAt(t))}" r="5" fill="var(--blue)" stroke="#fff" stroke-width="1.5"/>`;
-    byId("curve").setAttribute("aria-label", cdfMode ? "Lifetime cumulative distribution" : "Fine-grid, time-grid and long-block estimates of expected failures");
+    byId("curve").setAttribute("aria-label", cdfMode ? "Lifetime cumulative distribution" : "Reference, time-grid and long-block estimates of expected failures");
     byId("curve-key").hidden = cdfMode;
     output("probe-age", `${fmt(t, 2)} h`);
     output("probe-values", cdfMode
       ? `Failure by ${fmt(t, 2)} h: ${fmt(100 * valueAt(t), 2)}%.`
-      : `At ${fmt(t, 2)} h · fine grid ${fmt(valueAt(t), 4)} · time grid ${fmt(gridAt(timeGrid, t), 4)} · long block ${fmt(t / mu, 4)} expected failures.`);
+      : `At ${fmt(t, 2)} h · ${point ? "exact" : "fine grid"} ${fmt(valueAt(t), 4)} · time grid ${fmt(gridAt(timeGrid, t), 4)} · long block ${fmt(t / mu, 4)} expected failures.`);
   }
 
   function drawMap(svg, data) {
@@ -355,6 +413,10 @@
 
   function updateModelFields() {
     const showWeibull = byId("model").value === "weibull";
+    const point = byId("model").value === "point";
+    byId("fixed-lifetime-fields").hidden = !point;
+    byId("fixed-lifetime").disabled = !point;
+    byId("fine").disabled = point;
     byId("weibull-fields").hidden = !showWeibull;
     byId("shape").disabled = !showWeibull;
     byId("scale").disabled = !showWeibull;
@@ -364,36 +426,45 @@
     updateModelFields();
     if (!settings.reportValidity()) return;
     const horizon = number("horizon"), fine = number("fine"), coarse = number("coarse");
-    if (fine >= coarse || coarse > horizon || Math.ceil(horizon / fine) > maxGridSteps) {
-      const message = fine >= coarse ? "Choose a fine reference step smaller than the time-grid step."
+    const point = byId("model").value === "point" ? number("fixed-lifetime") : null;
+    if ((!point && fine >= coarse) || coarse > horizon || (!point && Math.ceil(horizon / fine) > maxGridSteps)) {
+      const message = !point && fine >= coarse ? "Choose a fine reference step smaller than the time-grid step."
         : coarse > horizon ? "Choose a time-grid step no greater than the block horizon."
         : "This horizon and fine step exceed 8,000 steps. Increase the fine step or shorten the horizon.";
       output("status", message);
       return;
     }
     const lecture = byId("model").value === "lecture";
-    const distribution = lecture
+    const distribution = point ? {point, mu: point, sigma: 0, cdf: fixedLife(point).failure} : lecture
       ? {mu: 2 * Math.sqrt(6) / 3, sigma: Math.sqrt(1 / 3), cdf: t => Math.min(t * t / 6, 1)}
       : weibull(number("shape"), number("scale"));
     const planned = number("planned"), failed = number("failed");
-    const fineGrid = renewalGrid(horizon, fine, distribution.cdf);
-    const timeGrid = renewalGrid(horizon, coarse, distribution.cdf);
+    const fineGrid = point ? null : renewalGrid(horizon, fine, distribution.cdf);
+    const timeGrid = renewalGrid(horizon, coarse, point ? t => distribution.cdf(t + 1e-10) : distribution.cdf);
     comparison = {distribution, horizon, fineGrid, timeGrid};
     const {mu, sigma} = distribution;
     output("mean", `${fmt(mu, 4)} h`);
     output("sigma", `${fmt(sigma, 4)} h`);
     output("variance", `${fmt(sigma ** 2, 4)} h²`);
-    output("correction", fmt(((sigma / mu) ** 2 - 1) / 2, 4));
-    output("model-note", lecture
+    output("correction", point ? "Periodic" : fmt(((sigma / mu) ** 2 - 1) / 2, 4));
+    output("reference-label", point ? "Exact failure count" : "Fine-grid reference");
+    output("correction-note", point
+      ? "H(t) − t/μ oscillates as each fixed lifetime ends. The time-grid curve rounds each lifetime up to a grid step."
+      : "For long blocks, H(t) − t/μ approaches c = (σ² − μ²)/(2μ²).");
+    output("model-note", point ? "Every part fails at " + fmt(point) + " h. This renewal count includes failures at time t." : lecture
       ? "Lecture lifetime CDF: F(u) = u²/6 up to √6 h."
       : `Weibull lifetime CDF with β = ${fmt(distribution.shape)} and η = ${fmt(distribution.scale)} h.`);
     output("map-note", lecture
       ? "The map centers use a Weibull with the lecture part’s mean and standard deviation. Hover or tap a cell to inspect its costs and fitted Weibull."
       : "Both maps center on the moments of the selected Weibull. Hover or tap a cell to compare its two cost estimates.");
     drawCurve();
-    drawMap(byId("mean-map"), makeMap("mean", distribution, horizon, fine, planned, failed));
-    drawMap(byId("sigma-map"), makeMap("sigma", distribution, horizon, fine, planned, failed));
-    output("status", `Updated through ${fmt(horizon)} h using reference steps of ${fmt(fine)} h and time-grid steps of ${fmt(coarse)} h.`);
+    byId("weibull-maps").hidden = Boolean(point);
+    if (!point) {
+      drawMap(byId("mean-map"), makeMap("mean", distribution, horizon, fine, planned, failed));
+      drawMap(byId("sigma-map"), makeMap("sigma", distribution, horizon, fine, planned, failed));
+    }
+    output("status", point ? "Compared the exact renewal count with a " + fmt(coarse) + " h time grid."
+      : `Updated through ${fmt(horizon)} h using reference steps of ${fmt(fine)} h and time-grid steps of ${fmt(coarse)} h.`);
   }
 
   function scheduleComparison() {

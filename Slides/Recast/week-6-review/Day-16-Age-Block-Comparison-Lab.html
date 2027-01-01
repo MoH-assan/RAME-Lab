@@ -52,6 +52,8 @@
   .lifetime-summary strong{color:#183c71}
   .timeline-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin:.7rem 0}
   .timeline-controls label{justify-content:flex-start}
+  #timeline-point-field[hidden]{display:none}
+  #timeline-point{width:8rem;margin:0}
   .timeline-controls button:disabled{opacity:.55;cursor:default}
   .timeline-controls strong{font-variant-numeric:tabular-nums}
   .timeline-chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45rem}
@@ -64,6 +66,10 @@
   .timeline-tables h3{font-size:1rem;margin:0 0 .25rem}
   .timeline-history{max-height:16rem;overflow:auto}
   .timeline-history thead{position:sticky;top:0;background:#fff}
+  .batch-controls label{flex-direction:column;align-items:flex-start}
+  .batch-controls input{font:inherit;width:6.5rem}
+  .batch-controls button{align-self:end}
+  #batch-plot{--age-prediction:#79a7e0;--block-prediction:#e8af76}
   .timeline-tables .compare-table{margin:0}
   .timeline-tables .compare-table tbody th{width:auto;font-weight:500}
   .timeline-tables td:first-child{text-align:left}
@@ -85,7 +91,8 @@
   <h1>Compare age and block replacement</h1>
   <p>The cost plots use the same Weibull lifetime model and replacement costs for both policies. Each change is instantaneous and installs an independent new part.</p>
   <nav class="links small" aria-label="Related labs and slides">
-    <a href="#replacement-timeline">Replacement simulation</a>
+    <a href="#replacement-timeline">Single simulation</a>
+    <a href="#batch-simulation">Batch simulation</a>
     <a href="Day-16-Age-Policy-Lab.html">Age replacement lab</a>
     <a href="Day-16-Block-Cost-Lab.html">Block replacement lab</a>
     <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=28">Related lecture slide</a>
@@ -93,7 +100,7 @@
   <div class="layout">
     <form id="inputs" class="card">
       <fieldset>
-        <legend>Weibull lifetime</legend>
+        <legend>Lifetime and policy inputs</legend>
         <label for="beta">Shape β <output id="beta-read" for="beta"></output></label>
         <input type="range" id="beta" min=".5" max="5" step=".1" value="2">
         <label for="eta">Scale η <output id="eta-read" for="eta"></output></label>
@@ -110,19 +117,32 @@
       </fieldset>
       <label for="age"><span>Planned interval <i>t</i><sub>p</sub></span> <output id="age-read" for="age"></output></label>
       <input type="range" id="age" min=".25" max="24" step=".05" value="1.5">
-      <label class="range-control" for="plot-end">Plot and simulation range <select id="plot-end" name="plot-range">
+      <label class="range-control" for="plot-end">Plot and single-run range <select id="plot-end" name="plot-range">
         <option value="6" selected>0–6 h</option><option value="12">0–12 h</option><option value="24">0–24 h</option>
       </select></label>
       <button type="reset">Reset</button>
     </form>
     <div class="results">
       <section class="card" id="replacement-timeline" aria-labelledby="timeline-heading">
-        <h2 id="timeline-heading">Simulate age and block replacement</h2>
+        <h2 id="timeline-heading">1. Simulate one pair of histories</h2>
         <div class="timeline-controls">
           <label for="timeline-mode">Lifetime model
             <select id="timeline-mode">
               <option value="weibull" selected>Weibull simulation</option>
+              <option value="point">Deterministic · one lifetime</option>
               <option value="fixed">Fixed-lifetime example</option>
+            </select>
+          </label>
+          <label id="timeline-point-field" hidden>Common lifetime
+            <input id="timeline-point" type="range" min=".25" max="24" step=".05" value="2" disabled>
+            <output id="timeline-point-read" for="timeline-point">2 h</output>
+          </label>
+          <label for="timeline-blocks">Single-run window
+            <select id="timeline-blocks">
+              <option value="range">Use plot range</option>
+              <option value="4">4 calendar blocks</option>
+              <option value="8">8 calendar blocks</option>
+              <option value="12">12 calendar blocks</option>
             </select>
           </label>
           <button type="button" id="timeline-resample">New sample</button>
@@ -171,6 +191,29 @@
           </div>
         </div>
       </section>
+      <section class="card" id="batch-simulation" aria-labelledby="batch-heading">
+        <h2 id="batch-heading">2. Estimate the cost curve with repeated runs</h2>
+        <p class="small">Keep the lifetime model and charges fixed and sweep the planned interval. Each run uses the given number of complete cycles per policy. A block cycle can include several failures.</p>
+        <form id="batch-controls" class="timeline-controls batch-controls">
+          <label>Shortest interval (h)<input id="batch-start" type="number" min=".25" max="24" step=".05" value=".25" required></label>
+          <label>Longest interval (h)<input id="batch-end" type="number" min=".25" max="24" step=".05" value="6" required></label>
+          <label>Interval step (h)<input id="batch-step" type="number" min=".25" max="24" step=".05" value=".25" required></label>
+          <label>Runs per interval<select id="batch-runs"><option>50</option><option selected>250</option><option>500</option><option>1000</option></select></label>
+          <label>Cycles per run<select id="batch-cycles"><option>10</option><option selected>30</option><option>100</option></select></label>
+          <button type="submit" id="batch-run">Run batch</button>
+        </form>
+        <p class="reading small" id="batch-status" role="status"></p>
+        <div id="batch-results" hidden>
+          <svg id="batch-plot" role="img" aria-label="Simulated cost per operating hour by planned interval for age and block replacement"></svg>
+          <p class="key"><span class="age">━ Age</span><span class="block">━ Block</span><span>Thin lines · first 12 runs</span><span>Bold · simulated rate</span><span>Dashed · model prediction</span></p>
+          <table class="compare-table">
+            <caption>Least-cost interval among the tested candidates</caption>
+            <thead><tr><th scope="col">Policy</th><th scope="col">Simulation</th><th scope="col">Model prediction</th></tr></thead>
+            <tbody id="batch-best"></tbody>
+          </table>
+          <p class="small">The solid curves divide total cost by total operating time across runs. The dashed curves use the cost-rate models derived in the lecture.</p>
+        </div>
+      </section>
       <section class="card" aria-labelledby="compare-heading">
         <h2 id="compare-heading">Cost per operating hour</h2>
         <div class="comparison">
@@ -199,7 +242,7 @@
             <p class="small" id="compare-baseline"></p>
             <p class="small" id="plot-window" role="status"></p>
             <p class="small">Divide each policy’s expected cost per cycle by its own mean cycle time to get the long-run cost per operating hour.</p>
-            <p class="small">Finite minima use 0.025 h steps. If a minimum is at a plot limit, try another range. Block failures use a 0.005 h renewal grid, with an exact result for the unshifted exponential case.</p>
+            <p class="small" id="comparison-method"></p>
           </div>
         </div>
       </section>
@@ -272,12 +315,12 @@
       </section>
       <section aria-labelledby="weibull-heading">
         <div class="plot-heading">
-          <h2 id="weibull-heading">Weibull lifetime and failure behavior</h2>
+        <h2 id="weibull-heading">Lifetime and failure behavior</h2>
         </div>
         <p class="small lifetime-summary">Mean time to failure <strong id="weibull-mean"></strong> · Reliability at the selected age <strong id="weibull-reliability"></strong> · Hazard at the selected age <strong id="weibull-hazard"></strong></p>
         <p class="small" id="weibull-note"></p>
         <div class="plot-grid lifetime-grid">
-          <div class="card chart">
+          <div class="card chart" id="density-panel">
             <h3>Lifetime density</h3>
             <svg id="density-plot" role="img" aria-label="Weibull probability density of a new part’s lifetime"></svg>
           </div>
@@ -285,7 +328,7 @@
             <h3>Reliability of a new part</h3>
             <svg id="reliability-plot" role="img" aria-label="Probability that a new part survives to each age"></svg>
           </div>
-          <div class="card chart">
+          <div class="card chart" id="hazard-panel">
             <h3>Hazard of a surviving part</h3>
             <svg id="hazard-plot" role="img" aria-label="Instantaneous failure rate among parts still running at each age"></svg>
           </div>
@@ -297,6 +340,52 @@
     </div>
   </div>
 </main>
+<script>
+// Point-mass lifetimes and the event rules shared by the Week 6 labs.
+function fixedLife(lifetime) {
+  return {
+    mean: lifetime,
+    survival: age => age < lifetime ? 1 : 0,
+    failure: age => age < lifetime ? 0 : 1,
+    scheduled: age => age <= lifetime ? 1 : 0,
+    duration: age => Math.min(age, lifetime)
+  };
+}
+
+function fixedFailuresBefore(time, lifetime) {
+  return Math.max(0, Math.ceil(time / lifetime - 1e-10) - 1);
+}
+
+function weibullLifetimeAt({ beta, eta, gamma }, uniform) {
+  return gamma + eta * (-Math.log1p(-uniform)) ** (1 / beta);
+}
+
+function newLifetimeDraws(settings) {
+  const values = [];
+  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, Math.random()));
+}
+
+function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, cycles = Infinity, onChange }) {
+  let time = 0;
+  let booking = interval;
+  let failures = 0, scheduled = 0, completed = 0;
+  while (time < horizon && completed < cycles) {
+    const failureTime = time + lifetimeAt(failures + scheduled);
+    // A booking at the same instant is counted as one scheduled change.
+    const failure = failureTime < booking - 1e-10;
+    const change = failure ? failureTime : booking;
+    if (change > horizon) break;
+    const nextBooking = block && failure ? booking : Number((change + interval).toFixed(10));
+    if (failure) failures++;
+    else scheduled++;
+    if (!block || !failure) completed++;
+    if (onChange) onChange({ time: change, failure, age: change - time, booking, nextBooking });
+    time = change;
+    booking = nextBooking;
+  }
+  return { time: Number.isFinite(horizon) ? horizon : time, failures, scheduled };
+}
+</script>
 <script>
 const byId = id => document.getElementById(id);
 const read = id => byId(id).valueAsNumber;
@@ -359,7 +448,7 @@ function showPolicyInputs() {
   }
 }
 
-function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fill, star, stars = star ? [star] : [], percent = false, horizontal = 'Planned replacement age tₚ (h)' }) {
+function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fill, star, stars = star ? [star] : [], percent = false, horizontal = 'Planned replacement age tₚ (h)', xTicks = [start, end / 3, 2 * end / 3, end] }) {
   const left = 61, right = 339, top = 10, bottom = 149;
   const x = v => left + (right - left) * (v - start) / (end - start);
   const y = v => bottom - (bottom - top) * (v - min) / (max - min);
@@ -374,14 +463,16 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       '<path d="M' + left + ' ' + y(v) + 'H' + right + '" stroke="#dce5f0"/>' +
       '<text x="' + (left - 7) + '" y="' + y(v) + '" text-anchor="end" dominant-baseline="middle">' + tickText(v) + '</text>'
     ).join('') +
-    [start, end / 3, 2 * end / 3, end].map(v => '<text x="' + x(v) + '" y="166" text-anchor="middle">' + number(v, 1 + Number(v === .25)) + '</text>').join('') +
+    xTicks.map(v => '<text x="' + x(v) + '" y="166" text-anchor="middle">' + number(v, 1 + Number(v === .25)) + '</text>').join('') +
     '<path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right + '" fill="none" stroke="#526783"/>' +
     '<text x="' + ((left + right) / 2) + '" y="188" text-anchor="middle">' + horizontal + '</text>' +
     '<text transform="translate(13 80) rotate(-90)" text-anchor="middle">' + label + '</text>' +
     '<g clip-path="url(#' + id + '-clip)">' +
     (fill ? '<polygon points="' + x(0) + ',' + y(0) + ' ' + points(fill) + ' ' + x(Math.min(probe, end)) + ',' + y(0) + '" fill="var(--green)" opacity=".16"/>' : '') +
     (probeInView ? '<path d="M' + x(probe) + ' ' + top + 'V' + bottom + '" stroke="#677b90" stroke-dasharray="3 4"/>' : '') +
-    curves.map(([data, color, dash = '']) => '<polyline points="' + points(data) + '" fill="none" stroke="var(--' + color + ')" stroke-width="2.6" stroke-dasharray="' + dash + '"/>').join('') +
+    curves.map(([data, color, dash = '', width = 2.6, opacity = 1]) =>
+      '<polyline points="' + points(data) + '" fill="none" stroke="var(--' + color + ')" stroke-width="' +
+      width + '" opacity="' + opacity + '" stroke-dasharray="' + dash + '"/>').join('') +
     '</g>' +
     (probeInView ? dots.filter(([v]) => Number.isFinite(v) && v >= min && v <= max).map(([v, color]) => '<circle cx="' + x(probe) + '" cy="' + y(v) + '" r="4.3" stroke="#fff" stroke-width="1.1" fill="var(--' + color + ')"/>').join('') : '') +
     stars.filter(best => best.age >= start && best.age <= end).map(best =>
@@ -439,27 +530,41 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     const ageValues = points.map(([t, values]) => [t, values.age[metric]]);
     const blockValues = points.map(([t, values]) => [t, values.block[metric]]);
     const curves = [[ageValues, 'blue'], [blockValues, 'orange', '7 4']];
-    const max = options.percent ? 1 : 1.08 * Math.max(.01, ...curves.flatMap(([values]) => values.map(([, value]) => value)));
+    const max = options.percent ? 1 : 1.08 * Math.max(.01, ...curves.flatMap(([values]) => values.map(([, value]) => value).filter(Number.isFinite)));
     plot(id, { ...options, max, curves, dots: [[selection.age[metric], 'blue'], [selection.block[metric], 'orange']] });
   }
 
-  function comparePolicies(settings, life, age, start, end) {
-    const { beta, eta, gamma, planned, failed } = settings;
-    const run = failed / life.mean;
-    const exponential = beta === 1 && gamma === 0;
-    const block = exponential ? null : blockRenewalStats(settings, life, Math.max(age, end));
-    const compareAt = t => {
+  function comparisonModel(settings, life, end) {
+    const { beta, eta, gamma, point, planned, failed } = settings;
+    const exponential = !point && beta === 1 && gamma === 0;
+    const block = exponential || point ? null : blockRenewalStats(settings, life, end);
+    return t => {
       const step = Math.round(t / renewalStep);
-      const survival = life.survival(t);
-      const ageCycle = cycleSummary(life.duration(t), planned * survival, life.failure(t), failed);
-      const blockCycle = cycleSummary(t, planned, exponential ? t / eta : block.counts[step], failed);
+      const survival = point ? life.scheduled(t) : life.survival(t);
+      const ageCycle = cycleSummary(life.duration(t), planned * survival, point ? 1 - survival : life.failure(t), failed);
+      const failures = point ? fixedFailuresBefore(t, point) : exponential ? t / eta : block.counts[step];
+      const blockCycle = cycleSummary(t, planned, failures, failed);
       return {
-        age: { ...ageCycle, scheduledAge: t, scheduledProbability: survival },
-        block: { ...blockCycle, scheduledAge: exponential ? eta * life.failure(t) : block.ages[step], scheduledProbability: 1 }
+        age: { ...ageCycle, scheduledAge: point && t > point ? NaN : t, scheduledProbability: survival },
+        block: { ...blockCycle, scheduledAge: point ? t - point * failures : exponential ? eta * life.failure(t) : block.ages[step], scheduledProbability: 1 }
       };
     };
+  }
+
+  function comparePolicies(settings, life, age, start, end) {
+    const run = settings.failed / life.mean;
+    const compareAt = comparisonModel(settings, life, Math.max(age, end));
     const candidates = Math.round((end - start) / timingStep) + 1;
     const points = sample(start, end, candidates, compareAt);
+    if (settings.point) {
+      const times = points.map(([t]) => t);
+      for (let mark = settings.point; mark <= end; mark += settings.point) {
+        const t = Number(mark.toFixed(8));
+        times.push(t);
+        if (t + 1e-7 < end) times.push(t + 1e-7);
+      }
+      points.splice(0, points.length, ...[...new Set(times)].sort((a, b) => a - b).map(t => [t, compareAt(t)]));
+    }
     const selected = compareAt(age);
     const ageRates = points.map(([t, values]) => [t, values.age.rate]);
     const blockRates = points.map(([t, values]) => [t, values.block.rate]);
@@ -506,7 +611,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       show('compare-' + policy + '-time', ageText(result.time));
       show('compare-' + policy + '-scheduled-probability', probability);
       show(policy + '-scheduled-probability', probability);
-      show('compare-' + policy + '-scheduled-age', ageText(result.scheduledAge));
+      show('compare-' + policy + '-scheduled-age', result.scheduledProbability > 0 ? ageText(result.scheduledAge) : 'No scheduled change');
       show('compare-' + policy + '-failures', number(result.failures, 4));
       show('compare-' + policy + '-cost', money(result.cost));
       show('compare-' + policy + '-rate', rate(result.rate));
@@ -514,6 +619,9 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     show('compare-age-best', describe(ageBest));
     show('compare-block-best', describe(blockBest));
     show('compare-baseline', 'Run-to-failure benchmark for both policies ' + rate(run) + '.');
+    show('comparison-method', settings.point
+      ? 'Count block failures strictly before each booking. For the age policy, there is no mean age at a scheduled change when the interval exceeds the fixed lifetime.'
+      : 'Finite minima use 0.025 h steps. Block failures use a 0.005 h renewal grid, with an exact result for the unshifted exponential case.');
     const { age: ageCycle, block: blockCycle } = selected;
     const sameRate = rate(ageCycle.rate) === rate(blockCycle.rate);
     const lowerPolicy = ageCycle.rate < blockCycle.rate ? 'Age' : 'Block';
@@ -551,18 +659,34 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         : 'With β above 1, the hazard increases after γ.');
   }
 
-  function update() {
-    const settings = {
+  function comparisonSettings() {
+    return {
       beta: read('beta'), eta: read('eta'), gamma: read('gamma'),
+      point: byId('timeline-mode').value === 'point' ? read('timeline-point') : null,
       planned: read('planned'), failed: read('failed')
     };
+  }
+
+  function update() {
+    const settings = comparisonSettings();
     const age = read('age');
     const end = Number(byId('plot-end').value);
-    const life = weibull(settings.beta, settings.eta, settings.gamma);
+    const life = settings.point ? fixedLife(settings.point) : weibull(settings.beta, settings.eta, settings.gamma);
     showPolicyInputs();
     show('plot-window', age > end ? 'The selected interval is beyond the plot range. Choose a wider range to see it.' : '');
     comparePolicies(settings, life, age, .25, end);
-    plotWeibull(settings, life, age, end);
+    byId('density-panel').hidden = byId('hazard-panel').hidden = Boolean(settings.point);
+    if (settings.point) {
+      const points = [[0, 1], [Math.min(end, settings.point), 1]];
+      if (settings.point <= end) points.push([settings.point, 0], [end, 0]);
+      plot('reliability-plot', { end, max: 1, percent: true, probe: age, label: 'Reliability',
+        horizontal: 'Part age u (h)', curves: [[points, 'green']], dots: [[life.survival(age), 'green']] });
+      show('weibull-mean', ageText(life.mean));
+      show('weibull-reliability', number(100 * life.survival(age)) + '%');
+      show('weibull-hazard', 'Point mass');
+      show('weibull-note', 'All failure probability is at ' + ageText(settings.point) +
+        '. A booking at that instant takes priority, so it counts as one scheduled change.');
+    } else plotWeibull(settings, life, age, end);
   }
 
   let frame;
@@ -573,6 +697,8 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
   byId('inputs').addEventListener('input', queueUpdate);
   byId('inputs').addEventListener('reset', queueUpdate);
   byId('breakdown-units').addEventListener('input', queueUpdate);
+  byId('timeline-mode').addEventListener('change', queueUpdate);
+  byId('timeline-point').addEventListener('input', queueUpdate);
   update();
 </script>
 <script>
@@ -593,52 +719,48 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     let timer;
     let lastEventHour, wasComplete;
 
-    function replacementHistory(resetOnFailure, lifetimeAt) {
-      const events = [];
-      let installed = 0;
-      let booking = interval;
-      while (installed < endHour) {
-        const failureTime = installed + lifetimeAt(events.length);
-        const failure = failureTime < booking;
-        const time = failure ? failureTime : booking;
-        if (time > endHour) break;
-        // Round bookings so a calendar boundary lands on its nominal hour.
-        const nextBooking = !failure || resetOnFailure ? Number((time + interval).toFixed(10)) : booking;
-        events.push({ time, failure, age: time - installed, booking, nextBooking });
-        installed = time;
-        booking = nextBooking;
-      }
-      return events;
-    }
-
     const x = time => (2 + 95 * time / axisEnd) + '%';
     const hourLabel = time => number(time, 3);
 
     function configureRun() {
       const fixed = mode.value === 'fixed';
-      const beta = read('beta'), eta = read('eta'), gamma = read('gamma');
+      const settings = comparisonSettings();
+      const { beta, eta, gamma, point } = settings;
+      const calendarBlocks = Number(byId('timeline-blocks').value);
       interval = fixed ? example.interval : read('age');
-      endHour = fixed ? example.end : Number(byId('plot-end').value);
+      endHour = fixed ? example.end : calendarBlocks
+        ? Number((interval * calendarBlocks).toFixed(8)) : Number(byId('plot-end').value);
       axisEnd = fixed ? example.axisEnd : endHour;
       ticks = fixed ? [0, example.firstLifetime, interval, endHour, 2 * interval, endHour + interval]
         : Array.from({ length: 5 }, (_, index) => index * endHour / 4);
 
-      const lifetimeAt = fixed ? index => index === 0 ? example.firstLifetime : example.laterLifetime : index => {
-        // The two policies receive the same draw for the same installation number.
-        const u = draws[index] ??= Math.max(Number.EPSILON, Math.random());
-        return gamma + eta * (-Math.log1p(-u)) ** (1 / beta);
-      };
-      for (const lane of lanes) lane.events = replacementHistory(lane.id === 'age', lifetimeAt);
+      const lifetimeAt = fixed ? index => index === 0 ? example.firstLifetime : example.laterLifetime
+        : point ? () => point : index => {
+          const u = draws[index] ??= Math.max(Number.EPSILON, Math.random());
+          return weibullLifetimeAt(settings, u);
+        };
+      for (const lane of lanes) {
+        lane.events = [];
+        simulateReplacement({ interval, lifetimeAt, block: lane.id === 'block', horizon: endHour,
+          onChange: event => lane.events.push(event) });
+      }
       eventHours = [...new Set(lanes.flatMap(lane => lane.events.map(event => event.time)))].sort((a, b) => a - b);
 
-      resample.hidden = fixed;
+      resample.hidden = fixed || Boolean(point);
+      byId('timeline-blocks').disabled = fixed;
+      byId('timeline-point-field').hidden = !point;
+      byId('timeline-point').disabled = !point;
+      show('timeline-point-read', ageText(read('timeline-point')));
+      for (const id of ['beta', 'eta', 'gamma']) byId(id).disabled = Boolean(point);
+      const timing = ' · Planned interval ' + ageText(interval) + ' · Run length ' + ageText(endHour);
       show('timeline-settings', fixed
         ? 'Planned interval 5 h · First lifetime 3 h · Later lifetimes 8 h'
-        : 'β = ' + number(beta) + ' · η = ' + ageText(eta) + ' · γ = ' + ageText(gamma) +
-          ' · Planned interval ' + ageText(interval) + ' · Run length ' + ageText(endHour));
+        : (point ? 'Every part lasts ' + ageText(point)
+          : 'β = ' + number(beta) + ' · η = ' + ageText(eta) + ' · γ = ' + ageText(gamma)) + timing);
       show('timeline-description', fixed
         ? 'Step through the same failure and two scheduled changes. Costs come from the sliders.'
-        : 'Both policies use the same Weibull draw for each installation number. Change β to compare shapes using those draws, or choose New sample for fresh draws. The timeline shows one run per policy.');
+        : point ? 'All lifetime probability is at one age. A booking at that age counts as one scheduled replacement.'
+        : 'Both policies use the same Weibull draw for each installation number. Change β to compare shapes using those draws, or choose New sample for fresh draws.');
       lastEventHour = undefined;
       wasComplete = undefined;
       showTime(0);
@@ -743,13 +865,13 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     });
     byId('planned').addEventListener('input', updateHistories);
     byId('failed').addEventListener('input', updateHistories);
-    for (const id of ['beta', 'eta', 'gamma', 'age', 'plot-end']) {
+    for (const id of ['beta', 'eta', 'gamma', 'age', 'plot-end', 'timeline-point', 'timeline-blocks']) {
       byId(id).addEventListener('input', () => {
-        if (mode.value === 'weibull') configureRun();
+        if (mode.value !== 'fixed') configureRun();
       });
     }
     byId('inputs').addEventListener('reset', () => requestAnimationFrame(() => {
-      if (mode.value === 'weibull') configureRun();
+      if (mode.value !== 'fixed') configureRun();
       else updateHistories();
     }));
     mode.addEventListener('change', configureRun);
@@ -759,4 +881,118 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     });
     configureRun();
   }
+</script>
+<script>
+{
+  const form = byId('batch-controls');
+  const run = byId('batch-run');
+  const mode = byId('timeline-mode');
+  const policies = [
+    { name: 'Age', key: 'age', color: 'blue', block: false },
+    { name: 'Block', key: 'block', color: 'orange', block: true }
+  ];
+  let currentRun = 0;
+
+  function clearBatch() {
+    currentRun++;
+    byId('batch-results').hidden = true;
+    run.disabled = mode.value === 'fixed';
+    show('batch-status', run.disabled
+      ? 'Choose Weibull simulation or a deterministic lifetime to compare repeated runs.'
+      : 'Run a batch to compare sample histories with the lecture’s expected cost rates.');
+  }
+
+  function drawBatch(times, summaries, model, runs, cycles) {
+    const curves = [];
+    for (const { color, key } of policies) {
+      for (const history of summaries[key].histories) {
+        curves.push([times.map((t, index) => [t, history[index]]), color, '', .8, .22]);
+      }
+    }
+    const bestRows = policies.map(({ color, key, name }) => {
+      const { cost, time } = summaries[key];
+      const pooled = times.map((t, index) => [t, cost[index] / time[index]]);
+      const expected = times.map((t, index) => [t, model[index][key].rate]);
+      curves.push([pooled, color, '', 2.6], [expected, key + '-prediction', '5 4', 1.8]);
+      return { name, pooled: lowestVisibleRate(pooled), expected: lowestVisibleRate(expected) };
+    });
+    const maximum = Math.max(1, ...curves.flatMap(([points]) => points.map(([, cost]) => cost)));
+    plot('batch-plot', { start: times[0], end: times.at(-1), max: maximum * 1.06,
+      xTicks: sample(times[0], times.at(-1), 5, time => time).map(([time]) => time),
+      label: 'Cost ($/h)', horizontal: 'Planned interval tₚ (h)', curves, dots: [] });
+    const display = best => ageText(best.age) + ' at ' + rate(best.cost);
+    byId('batch-best').innerHTML = bestRows.map(({ name, pooled, expected }) =>
+      '<tr><th scope="row">' + name + '</th><td>' + display(pooled) + '</td><td>' + display(expected) + '</td></tr>').join('');
+    byId('batch-results').hidden = false;
+    show('batch-status', 'Completed ' + runs.toLocaleString() + ' runs at each of ' + times.length +
+      ' planned intervals, with ' + cycles + ' complete cycles per run and policy.');
+  }
+
+  async function runBatch(event) {
+    event.preventDefault();
+    if (mode.value === 'fixed' || !form.reportValidity()) return;
+    const start = read('batch-start'), end = read('batch-end'), step = read('batch-step');
+    if (end <= start || Math.floor((end - start) / step + 1e-8) >= 60) {
+      show('batch-status', 'Choose an increasing range with at most 61 grid candidates.');
+      return;
+    }
+    const settings = comparisonSettings();
+    const { beta, eta, gamma, planned, failed, point } = settings;
+    const times = [];
+    for (let index = 0; start + step * index < end - 1e-8; index++) {
+      times.push(Number((start + step * index).toFixed(8)));
+    }
+    times.push(end);
+    if (point > start && point < end && !times.includes(point)) {
+      times.push(point);
+      times.sort((a, b) => a - b);
+    }
+
+    const active = ++currentRun;
+    run.disabled = true;
+    byId('batch-results').hidden = true;
+    const runs = Number(byId('batch-runs').value);
+    const cycles = Number(byId('batch-cycles').value);
+    const displayed = Math.min(12, runs);
+    const summaries = Object.fromEntries(policies.map(({ key }) => [key, {
+      cost: new Float64Array(times.length),
+      time: new Float64Array(times.length),
+      histories: Array.from({ length: displayed }, () => new Float64Array(times.length))
+    }]));
+    let lastYield = performance.now();
+    show('batch-status', 'Simulating the replacement histories…');
+    for (let trial = 0; trial < runs; trial++) {
+      const lifetimeAt = point ? () => point : newLifetimeDraws(settings);
+      for (const [index, interval] of times.entries()) {
+        for (const { key, block } of policies) {
+          const { time, failures, scheduled } = simulateReplacement({ interval, lifetimeAt, block, cycles });
+          const cost = failures * failed + scheduled * planned;
+          const summary = summaries[key];
+          summary.cost[index] += cost;
+          summary.time[index] += time;
+          if (trial < displayed) summary.histories[trial][index] = cost / time;
+        }
+      }
+      if (performance.now() - lastYield > 30) {
+        show('batch-status', 'Simulated ' + (trial + 1).toLocaleString() + ' of ' + runs.toLocaleString() + ' runs per interval…');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (active !== currentRun) return;
+        lastYield = performance.now();
+      }
+    }
+    const life = point ? fixedLife(point) : weibull(beta, eta, gamma);
+    const expectedAt = comparisonModel(settings, life, end);
+    drawBatch(times, summaries, times.map(expectedAt), runs, cycles);
+    run.disabled = false;
+  }
+
+  form.addEventListener('submit', runBatch);
+  form.addEventListener('input', clearBatch);
+  mode.addEventListener('change', clearBatch);
+  for (const id of ['beta', 'eta', 'gamma', 'planned', 'failed', 'timeline-point']) {
+    byId(id).addEventListener('input', clearBatch);
+  }
+  byId('inputs').addEventListener('reset', clearBatch);
+  clearBatch();
+}
 </script>

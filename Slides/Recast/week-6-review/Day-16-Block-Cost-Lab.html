@@ -84,7 +84,13 @@
   <div class="layout">
     <form id="settings" class="card">
       <fieldset>
-        <legend>Weibull lifetime</legend>
+        <legend>Lifetime model</legend>
+        <label for="life-model">Distribution <select id="life-model"><option value="weibull">Weibull</option><option value="point">Deterministic</option></select></label>
+        <div id="fixed-lifetime-fields" hidden>
+          <label for="fixed-lifetime">Common lifetime <output id="fixed-life-read" for="fixed-lifetime">2 h</output></label>
+          <input id="fixed-lifetime" type="range" min=".25" max="24" step=".05" value="2">
+        </div>
+        <div id="weibull-fields">
         <label for="beta">Shape β <output id="beta-value" for="beta"></output></label>
         <input id="beta" type="range" min=".5" max="5" step=".1" value="2">
         <label for="eta">Scale η <output id="eta-value" for="eta"></output></label>
@@ -92,6 +98,7 @@
         <label for="gamma">Location γ <output id="gamma-value" for="gamma"></output></label>
         <input id="gamma" type="range" min="0" max="2" step=".05" value="0">
         <p class="small">γ delays when a new part first becomes susceptible to failure.</p>
+        </div>
       </fieldset>
       <fieldset>
         <legend>Replacement costs</legend>
@@ -111,7 +118,7 @@
       <label for="probe"><span>Block length t<sub>p</sub></span> <output id="probe-value" for="probe"></output></label>
       <input id="probe" type="range" min=".25" max="6" step=".05" value="1.5">
       <button type="reset">Reset</button>
-      <a class="jump" href="#optimum-maps">Go to input maps</a>
+      <a class="jump" id="map-jump" href="#optimum-maps">Go to input maps</a>
     </form>
     <div class="results">
       <section class="card plot-card" aria-labelledby="cost-title">
@@ -124,7 +131,7 @@
         <h2 id="reliability-title">Reliability of a new part</h2>
         <svg id="reliability" viewBox="0 0 465 225" role="img" aria-label="Weibull reliability by part age"></svg>
       </section>
-      <section class="card plot-card" aria-labelledby="hazard-title">
+      <section class="card plot-card" id="hazard-panel" aria-labelledby="hazard-title">
         <h2 id="hazard-title">Hazard of a surviving part</h2>
         <svg id="hazard" viewBox="0 0 465 225" role="img" aria-label="Weibull hazard by part age"></svg>
       </section>
@@ -156,11 +163,11 @@
             <div class="metric">Total<output id="total-rate"></output></div>
           </div>
           <p class="small" id="count"></p>
-          <p class="small">The lab estimates H(t<sub>p</sub>) on a fine renewal grid with 0.005 h steps. Each failed part is replaced immediately by an independent new part.</p>
+          <p class="small" id="count-method"></p>
           <p id="reliability-value" class="small"></p>
           <p id="hazard-value" class="small"></p>
         </section>
-        <section class="card" aria-labelledby="map-details-title">
+        <section class="card" id="map-details" aria-labelledby="map-details-title">
           <h2 id="map-details-title">How to read the maps</h2>
           <p id="current-optimum" class="small"></p>
           <p class="small">Each column varies the same two inputs. All other inputs stay at their slider values. The + gives the optimum for the exact slider settings. Hover, tap or use the arrow keys on a focused map to see the best length and cost for a sampled cell in both rows.</p>
@@ -171,6 +178,52 @@
     </div>
   </div>
 </main>
+<script>
+// Point-mass lifetimes and the event rules shared by the Week 6 labs.
+function fixedLife(lifetime) {
+  return {
+    mean: lifetime,
+    survival: age => age < lifetime ? 1 : 0,
+    failure: age => age < lifetime ? 0 : 1,
+    scheduled: age => age <= lifetime ? 1 : 0,
+    duration: age => Math.min(age, lifetime)
+  };
+}
+
+function fixedFailuresBefore(time, lifetime) {
+  return Math.max(0, Math.ceil(time / lifetime - 1e-10) - 1);
+}
+
+function weibullLifetimeAt({ beta, eta, gamma }, uniform) {
+  return gamma + eta * (-Math.log1p(-uniform)) ** (1 / beta);
+}
+
+function newLifetimeDraws(settings) {
+  const values = [];
+  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, Math.random()));
+}
+
+function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, cycles = Infinity, onChange }) {
+  let time = 0;
+  let booking = interval;
+  let failures = 0, scheduled = 0, completed = 0;
+  while (time < horizon && completed < cycles) {
+    const failureTime = time + lifetimeAt(failures + scheduled);
+    // A booking at the same instant is counted as one scheduled change.
+    const failure = failureTime < booking - 1e-10;
+    const change = failure ? failureTime : booking;
+    if (change > horizon) break;
+    const nextBooking = block && failure ? booking : Number((change + interval).toFixed(10));
+    if (failure) failures++;
+    else scheduled++;
+    if (!block || !failure) completed++;
+    if (onChange) onChange({ time: change, failure, age: change - time, booking, nextBooking });
+    time = change;
+    booking = nextBooking;
+  }
+  return { time: Number.isFinite(horizon) ? horizon : time, failures, scheduled };
+}
+</script>
 <script>
   const byId = id => document.getElementById(id);
   const value = id => byId(id).valueAsNumber;
@@ -255,14 +308,15 @@
   function costAt(settings, counts, length) {
     const index = Math.round(length / step);
     const scheduled = settings.planned / length;
-    const failure = settings.failed * counts[index] / length;
+    const failures = settings.point ? fixedFailuresBefore(length, settings.point) : counts[index];
+    const failure = settings.failed * failures / length;
     const operating = operatingRate(settings, length);
     return {scheduled, failure, operating, total: scheduled + failure + operating};
   }
 
   function optimum(settings, counts) {
     let best = Infinity, first = firstBlock, last = firstBlock, ties = 0;
-    for (let index = Math.round(firstBlock / step); index < counts.length; index += Math.round(searchStep / step)) {
+    for (let index = Math.round(firstBlock / step); index <= Math.round(range / step); index += Math.round(searchStep / step)) {
       const length = index * step;
       const rate = costAt(settings, counts, length).total;
       if (rate < best - 1e-9) {
@@ -452,13 +506,17 @@
   function update() {
     const beta = value("beta"), eta = value("eta"), gamma = value("gamma");
     const planned = value("planned"), failed = value("failed"), base = value("base"), growth = value("growth"), t = value("probe");
-    const settings = {beta, eta, gamma, planned, failed, base, growth};
-    if (!model || model.beta !== beta || model.eta !== eta || model.gamma !== gamma) {
+    const point = byId("life-model").value === "point" ? value("fixed-lifetime") : null;
+    const settings = {beta, eta, gamma, planned, failed, base, growth, point};
+    byId("fixed-lifetime-fields").hidden = !point;
+    for (const id of ["weibull-fields", "hazard-panel", "optimum-maps", "minimum-cost-maps", "map-details", "map-jump"]) byId(id).hidden = Boolean(point);
+    if (!point && (!model || model.beta !== beta || model.eta !== eta || model.gamma !== gamma)) {
       const lifetime = weibull(beta, eta, gamma);
       model = {beta, eta, gamma, lifetime, counts: cachedCounts(beta, eta, gamma)};
     }
-    const {lifetime, counts} = model;
-    const countAt = age => counts[Math.round(age / step)];
+    const lifetime = point ? { reliability: fixedLife(point).survival } : model.lifetime;
+    const counts = point ? null : model.counts;
+    const countAt = age => point ? fixedFailuresBefore(age, point) : counts[Math.round(age / step)];
     const scheduled = age => planned / age;
     const failure = age => failed * countAt(age) / age;
     const operating = age => operatingRate(settings, age);
@@ -469,30 +527,50 @@
     show("planned-value", `$${number(planned)}`); show("failed-value", `$${number(failed)}`); show("probe-value", `${number(t)} h`);
     show("base-value", currency(base)); show("growth-value", `$${number(growth)} / h²`);
     show("planned-rate", currency(scheduled(t))); show("failure-rate", currency(failure(t))); show("operating-rate", currency(operating(t))); show("total-rate", currency(total(t)));
+    show("fixed-life-read", number(value("fixed-lifetime")) + " h");
+    show("count-method", point
+      ? "Count failures strictly before the booked change. A booking at the failure instant takes priority."
+      : "The fine renewal grid estimates H(tₚ) with 0.005 h steps. Each failed part is replaced immediately by an independent new part.");
     byId("operating-key").hidden = !operatingActive;
     show("optimum-key", best.ties === 1 ? "Least-cost point" : "First of the tied minima");
     show("curve-optimum", `tₚ★ = ${number(best.first,3)} h · C★ = ${currency(best.best)}`);
     byId("cost").setAttribute("aria-label", `Calendar block cost curves. Least cost: ${outcome(best)}.`);
     show("count", `In a ${number(t)} h block, the estimated mean is ${number(countAt(t),4)} failure replacements.`);
-    const totalPoints = sample(firstBlock, range, 231, total);
+    const costPoints = fn => {
+      const points = sample(firstBlock, range, 231, fn);
+      if (point) {
+        for (let index = 1; index * point < range; index++) {
+          const t = index * point;
+          points.push([t, fn(t)], [t + 1e-7, fn(t + 1e-7)]);
+        }
+        points.sort((a, b) => a[0] - b[0]);
+      }
+      return points;
+    };
+    const totalPoints = costPoints(total);
     plot("cost", {
       first:firstBlock, maximum:Math.max(1, ...totalPoints.map(point => point[1]), total(t)) * 1.08,
       horizontal:"Block length tₚ (h)", vertical:"Cost rate ($/h)", probe:t, best,
       lines:[
         {points:totalPoints,color:"blue"},
         {points:sample(firstBlock,range,231,scheduled),color:"orange",dash:"8 5"},
-        {points:sample(firstBlock,range,231,failure),color:"red",dash:"2 4"},
+        {points:costPoints(failure),color:"red",dash:"2 4"},
         ...(operatingActive ? [{points:sample(firstBlock,range,30,operating),color:"green",dash:"6 3 2 3"}] : [])
       ],
       markers:[{n:total(t),color:"blue"},{n:scheduled(t),color:"orange"},{n:failure(t),color:"red"},
         ...(operatingActive ? [{n:operating(t),color:"green"}] : [])]
     });
     show("current-optimum", `Current slider settings → ${outcome(best)}.`);
-    updateMaps(settings, best);
+    if (!point) updateMaps(settings, best);
     const survival = lifetime.reliability(t);
     plot("reliability", {maximum:1, horizontal:"Part age (h)", vertical:"Reliability", probe:t, percent:true,
-      lines:[{points:sample(0,range,160,lifetime.reliability),color:"green"}],markers:[{n:survival,color:"green"}]});
+      lines:[{points:point && point <= range ? [[0,1],[point,1],[point,0],[range,0]]
+        : sample(0,range,160,lifetime.reliability),color:"green"}],markers:[{n:survival,color:"green"}]});
     show("reliability-value", `At ${number(t)} h, ${number(100 * survival)}% of new parts survive.`);
+    if (point) {
+      show("hazard-value", "All failure probability is at " + number(point) + " h.");
+      return;
+    }
     // Plot to the right of the location threshold so a singular hazard at that point stays off the axis.
     const hazardPoints = sample(gamma + (beta < 1 ? 0.025 : 0.000001), range, 160, lifetime.hazard);
     const hazardAt = lifetime.hazard(t);

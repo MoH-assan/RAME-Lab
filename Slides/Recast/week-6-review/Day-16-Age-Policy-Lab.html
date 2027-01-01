@@ -63,7 +63,13 @@
   <div class="layout">
     <form id="inputs" class="card">
       <fieldset>
-        <legend>Weibull lifetime</legend>
+        <legend>Lifetime model</legend>
+        <label for="life-model">Distribution <select id="life-model"><option value="weibull">Weibull</option><option value="point">Deterministic</option></select></label>
+        <div id="fixed-lifetime-fields" hidden>
+          <label for="fixed-lifetime">Common lifetime <output id="fixed-life-read" for="fixed-lifetime">2 h</output></label>
+          <input id="fixed-lifetime" type="range" min=".25" max="24" step=".05" value="2">
+        </div>
+        <div id="weibull-fields">
         <label for="beta">Shape β <output id="beta-read" for="beta"></output></label>
         <input type="range" id="beta" min=".5" max="5" step=".1" value="2">
         <label for="eta">Scale η <output id="eta-read" for="eta"></output></label>
@@ -71,6 +77,7 @@
         <label for="gamma">Location γ <output id="gamma-read" for="gamma"></output></label>
         <input type="range" id="gamma" min="0" max="2" step=".05" value="0">
         <p class="small">Failure becomes possible from age γ onward.</p>
+        </div>
       </fieldset>
       <fieldset>
         <legend>Replacement costs</legend>
@@ -84,7 +91,7 @@
       <label class="range-control" for="plot-end">Plot range <select id="plot-end" name="plot-range">
         <option value="6" selected>0–6 h</option><option value="12">0–12 h</option><option value="24">0–24 h</option>
       </select></label>
-      <button type="reset">Reset</button><a class="map-jump" href="#policy-maps">Go to input maps</a>
+      <button type="reset">Reset</button><a class="map-jump" id="map-jump" href="#policy-maps">Go to input maps</a>
     </form>
     <div>
       <section class="card" aria-label="Best policy and selected age">
@@ -104,12 +111,12 @@
           <p class="key"><span style="color:var(--blue)">━ Total</span><span style="color:var(--orange)">╌ Scheduled</span><span style="color:var(--red)">·· Failure</span><span style="color:var(--muted)">– – Run-to-failure</span></p>
         </section>
         <section class="card chart"><h2>Reliability of a new part</h2><svg id="reliability-plot" role="img" aria-label="Reliability as a function of part age, with the area up to the inspected replacement age shaded"></svg></section>
-        <section class="card chart"><h2>Hazard of a surviving part</h2><svg id="hazard-plot" role="img" aria-label="Hazard as a function of part age"></svg></section>
+        <section class="card chart" id="hazard-panel"><h2>Hazard of a surviving part</h2><svg id="hazard-plot" role="img" aria-label="Hazard as a function of part age"></svg></section>
         <section class="card chart"><h2>Expected cycle cost <i>K</i></h2><svg id="mean-cost-plot" role="img" aria-label="Expected replacement cost per cycle"></svg></section>
         <section class="card chart"><h2>Mean actual cycle time <i>D</i></h2><svg id="time-plot" role="img" aria-label="Mean actual cycle time versus planned age"></svg>
           <p class="key"><span style="color:var(--green)">━ Mean actual cycle</span><span style="color:var(--muted)">– – MTTF</span><span style="color:var(--blue)">·· Planned age</span></p>
         </section>
-        <section class="card chart"><h2>Average and added cost rates</h2><svg id="balance-plot" role="img" aria-label="Average cost rate and hazard times the added cost of a failure"></svg>
+        <section class="card chart" id="balance-panel"><h2>Average and added cost rates</h2><svg id="balance-plot" role="img" aria-label="Average cost rate and hazard times the added cost of a failure"></svg>
           <p class="key"><span style="color:var(--blue)">━ Average <i>C</i><sub>A</sub></span><span style="color:var(--purple)">╌ Added (<i>C</i><sub>f</sub> − <i>C</i><sub>p</sub>)<i>h</i></span></p>
         </section>
       </div>
@@ -121,14 +128,14 @@
         </div>
         <div class="map-grid" id="age-map-grid"></div>
       </section>
-      <section aria-labelledby="cost-maps-title">
+      <section id="cost-maps" aria-labelledby="cost-maps-title">
         <div class="map-heading">
           <h2 id="cost-maps-title">Minimum cost rate <i>C</i><sub>A</sub><sup>★</sup> ($/h)</h2>
           <p id="age-cost-scale" class="map-scale small" aria-label="Shared minimum cost color scale"></p>
         </div>
         <div class="map-grid" id="age-cost-map-grid"></div>
       </section>
-      <section class="card guide">
+      <section class="card guide" id="weibull-guide">
         <h2>Explore the effect of Weibull shape</h2>
         <p>Set γ to zero and try β below, at, and above 1. Can a scheduled change beat run-to-failure? Then increase γ and look for a minimum at the location threshold.</p>
         <p class="small">Dots mark the inspected age. The star marks a visible least-cost age <i>t</i><sub>p</sub><sup>★</sup>. The cost plots show ages from 0.25 h. For β &lt; 1, the hazard rises without bound as age approaches γ from above.</p>
@@ -138,6 +145,52 @@
     </div>
   </div>
 </main>
+<script>
+// Point-mass lifetimes and the event rules shared by the Week 6 labs.
+function fixedLife(lifetime) {
+  return {
+    mean: lifetime,
+    survival: age => age < lifetime ? 1 : 0,
+    failure: age => age < lifetime ? 0 : 1,
+    scheduled: age => age <= lifetime ? 1 : 0,
+    duration: age => Math.min(age, lifetime)
+  };
+}
+
+function fixedFailuresBefore(time, lifetime) {
+  return Math.max(0, Math.ceil(time / lifetime - 1e-10) - 1);
+}
+
+function weibullLifetimeAt({ beta, eta, gamma }, uniform) {
+  return gamma + eta * (-Math.log1p(-uniform)) ** (1 / beta);
+}
+
+function newLifetimeDraws(settings) {
+  const values = [];
+  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, Math.random()));
+}
+
+function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, cycles = Infinity, onChange }) {
+  let time = 0;
+  let booking = interval;
+  let failures = 0, scheduled = 0, completed = 0;
+  while (time < horizon && completed < cycles) {
+    const failureTime = time + lifetimeAt(failures + scheduled);
+    // A booking at the same instant is counted as one scheduled change.
+    const failure = failureTime < booking - 1e-10;
+    const change = failure ? failureTime : booking;
+    if (change > horizon) break;
+    const nextBooking = block && failure ? booking : Number((change + interval).toFixed(10));
+    if (failure) failures++;
+    else scheduled++;
+    if (!block || !failure) completed++;
+    if (onChange) onChange({ time: change, failure, age: change - time, booking, nextBooking });
+    time = change;
+    booking = nextBooking;
+  }
+  return { time: Number.isFinite(horizon) ? horizon : time, failures, scheduled };
+}
+</script>
 <script>
 const byId = id => document.getElementById(id);
 const read = id => byId(id).valueAsNumber;
@@ -200,7 +253,7 @@ function showPolicyInputs() {
   }
 }
 
-function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fill, star, stars = star ? [star] : [], percent = false, horizontal = 'Planned replacement age tₚ (h)' }) {
+function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fill, star, stars = star ? [star] : [], percent = false, horizontal = 'Planned replacement age tₚ (h)', xTicks = [start, end / 3, 2 * end / 3, end] }) {
   const left = 61, right = 339, top = 10, bottom = 149;
   const x = v => left + (right - left) * (v - start) / (end - start);
   const y = v => bottom - (bottom - top) * (v - min) / (max - min);
@@ -215,14 +268,16 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       '<path d="M' + left + ' ' + y(v) + 'H' + right + '" stroke="#dce5f0"/>' +
       '<text x="' + (left - 7) + '" y="' + y(v) + '" text-anchor="end" dominant-baseline="middle">' + tickText(v) + '</text>'
     ).join('') +
-    [start, end / 3, 2 * end / 3, end].map(v => '<text x="' + x(v) + '" y="166" text-anchor="middle">' + number(v, 1 + Number(v === .25)) + '</text>').join('') +
+    xTicks.map(v => '<text x="' + x(v) + '" y="166" text-anchor="middle">' + number(v, 1 + Number(v === .25)) + '</text>').join('') +
     '<path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right + '" fill="none" stroke="#526783"/>' +
     '<text x="' + ((left + right) / 2) + '" y="188" text-anchor="middle">' + horizontal + '</text>' +
     '<text transform="translate(13 80) rotate(-90)" text-anchor="middle">' + label + '</text>' +
     '<g clip-path="url(#' + id + '-clip)">' +
     (fill ? '<polygon points="' + x(0) + ',' + y(0) + ' ' + points(fill) + ' ' + x(Math.min(probe, end)) + ',' + y(0) + '" fill="var(--green)" opacity=".16"/>' : '') +
     (probeInView ? '<path d="M' + x(probe) + ' ' + top + 'V' + bottom + '" stroke="#677b90" stroke-dasharray="3 4"/>' : '') +
-    curves.map(([data, color, dash = '']) => '<polyline points="' + points(data) + '" fill="none" stroke="var(--' + color + ')" stroke-width="2.6" stroke-dasharray="' + dash + '"/>').join('') +
+    curves.map(([data, color, dash = '', width = 2.6, opacity = 1]) =>
+      '<polyline points="' + points(data) + '" fill="none" stroke="var(--' + color + ')" stroke-width="' +
+      width + '" opacity="' + opacity + '" stroke-dasharray="' + dash + '"/>').join('') +
     '</g>' +
     (probeInView ? dots.filter(([v]) => Number.isFinite(v) && v >= min && v <= max).map(([v, color]) => '<circle cx="' + x(probe) + '" cy="' + y(v) + '" r="4.3" stroke="#fff" stroke-width="1.1" fill="var(--' + color + ')"/>').join('') : '') +
     stars.filter(best => best.age >= start && best.age <= end).map(best =>
@@ -401,6 +456,16 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     const beta = read('beta'), eta = read('eta'), gamma = read('gamma');
     const planned = read('planned'), failed = read('failed'), age = read('age');
     const settings = {beta,eta,gamma,planned,failed};
+    const point = byId('life-model').value === 'point';
+    for (const id of ['weibull-fields', 'hazard-panel', 'balance-panel', 'policy-maps', 'cost-maps', 'weibull-guide', 'map-jump']) {
+      byId(id).hidden = point;
+    }
+    byId('fixed-lifetime-fields').hidden = !point;
+    if (point) {
+      renderFixedAge(read('fixed-lifetime'), planned, failed, age, Number(byId('plot-end').value));
+      showPolicyInputs();
+      return;
+    }
     const {life,cycleCost,best}=evaluatePolicy(settings);
     const average = t => cycleCost(t) / life.duration(t);
     const marginal = t => failed === planned ? 0 : (failed - planned) * life.hazard(t);
@@ -453,6 +518,49 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     if (gamma > tpMin) balanceCurves.push([[[tpMin, 0], [gamma, 0]], 'purple', '7 4']);
     plot('balance-plot', { start: tpMin, end, min: Math.min(0, extreme), max: Math.max(maxRate, extreme),
       probe: age, label: 'Cost ($/h)', curves: balanceCurves, dots: [[average(age), 'blue'], [marginal(age), 'purple']], star: best });
+  }
+
+  function renderFixedAge(lifetime, planned, failed, age, end) {
+    const life = fixedLife(lifetime);
+    const cost = t => t <= lifetime ? planned : failed;
+    const rateAt = t => cost(t) / life.duration(t);
+    const run = failed / lifetime;
+    const best = planned <= failed ? { age: lifetime, cost: planned / lifetime } : { age: Infinity, cost: run };
+    const curve = (start, fn) => {
+      const points = sample(start, end, 127, fn);
+      if (lifetime >= start && lifetime <= end) {
+        points.push([lifetime, fn(lifetime)]);
+        if (lifetime < end) points.push([lifetime + Math.min(1e-7, (end - lifetime) / 2), fn(lifetime + Math.min(1e-7, (end - lifetime) / 2))]);
+      }
+      return points.sort((a, b) => a[0] - b[0]);
+    };
+    show('fixed-life-read', ageText(lifetime));
+    show('best', policyDescription(best) + ' · ' + rate(best.cost) +
+      (planned === failed ? ' · Same cost as run-to-failure.' : '.'));
+    show('survival', life.survival(age) ? '100%' : '0%');
+    show('hazard-value', 'Point mass');
+    show('expected-cost', money(cost(age)));
+    show('expected-time', ageText(life.duration(age)));
+    show('cost-rate', rate(rateAt(age)));
+    show('mttf', ageText(lifetime));
+    show('plot-window', 'All parts last ' + ageText(lifetime) + '. A booking at that instant counts as scheduled.' +
+      (age > end ? ' The selected age is beyond the plot range.' : ''));
+    const plannedRate = t => t <= lifetime ? planned / t : 0;
+    const failureRate = t => t <= lifetime ? 0 : run;
+    const data = curve(.25, rateAt);
+    plot('cost-plot', { start: .25, end, max: 1.08 * Math.max(1, run, ...data.map(([, v]) => v)), probe: age, label: 'Cost ($/h)',
+      curves: [[data, 'blue'], [curve(.25, plannedRate), 'orange', '7 4'],
+        [curve(.25, failureRate), 'red', '2 4'], [[[.25, run], [end, run]], 'muted', '9 4']],
+      dots: [[rateAt(age), 'blue'], [plannedRate(age), 'orange'], [failureRate(age), 'red']], star: best });
+    const survival = [[0, 1], [Math.min(lifetime, end), 1]];
+    if (lifetime <= end) survival.push([lifetime, 0], [end, 0]);
+    plot('reliability-plot', { end, max: 1, percent: true, probe: age, label: 'Survival',
+      horizontal: 'Part age u (h)', curves: [[survival, 'green']], dots: [[life.survival(age), 'green']] });
+    plot('mean-cost-plot', { end, max: 1.08 * Math.max(planned, failed), probe: age, label: 'Cost ($/cycle)',
+      curves: [[curve(0, cost), 'blue']], dots: [[cost(age), 'blue']] });
+    plot('time-plot', { end, max: lifetime * 1.08, probe: age, label: 'Time (h)',
+      curves: [[curve(0, life.duration), 'green'], [[[0, lifetime], [end, lifetime]], 'muted', '9 4'],
+        [[[0, 0], [end, end]], 'blue', '2 4']], dots: [[life.duration(age), 'green']] });
   }
 
   let frame;
