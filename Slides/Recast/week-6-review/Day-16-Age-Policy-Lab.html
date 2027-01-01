@@ -60,7 +60,7 @@
 </style>
 <main>
   <h1>Explore Weibull age replacement</h1>
-  <p>Replace at the planned age <i>t</i><sub>p</sub> or at failure, whichever comes first. Each change is instantaneous. <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=26">Related lecture slide</a></p>
+  <p>Replace at the planned age <i>t</i><sub>p</sub> or at failure, whichever comes first. Each change is instantaneous. <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=27">Related lecture slide</a></p>
   <p class="small" id="compare-heading"><a href="Day-16-Age-Block-Comparison-Lab.html">Open the age versus block comparison lab</a></p>
   <div class="layout">
     <form id="inputs" class="card">
@@ -167,9 +167,9 @@ function weibullLifetimeAt({ beta, eta, gamma }, uniform) {
   return gamma + eta * (-Math.log1p(-uniform)) ** (1 / beta);
 }
 
-function newLifetimeDraws(settings) {
+function newLifetimeDraws(settings, uniform = Math.random) {
   const values = [];
-  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, Math.random()));
+  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, uniform()));
 }
 
 function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, cycles = Infinity, onChange }) {
@@ -285,6 +285,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     stars.filter(best => best.age >= start && best.age <= end).map(best =>
       '<text x="' + x(best.age) + '" y="' + y(best.cost) + '" text-anchor="middle" dominant-baseline="central" style="fill:var(--' + (best.color ?? 'blue') + ');font-size:' + (best.size ?? 19) + 'px;paint-order:stroke;stroke:#fff;stroke-width:1.4">' + (best.glyph ?? '★') + '</text>'
     ).join('');
+  return { left, right, top, bottom, x, y };
 }
 </script>
 <script>
