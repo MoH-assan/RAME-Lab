@@ -24,14 +24,16 @@
   fieldset{border:0;margin:0 0 1rem;padding:0;min-width:0}
   legend{color:#183c71;font-weight:700;margin-bottom:.45rem;padding:0}
   label{display:flex;justify-content:space-between;gap:.3rem;font-size:.88rem;font-weight:650}
+  #settings label:has(>output){display:grid;grid-template-columns:minmax(0,1fr) 10ch}
+  #settings label>output{text-align:right}
   input[type="range"]{width:100%;margin:.22rem 0 .65rem;accent-color:var(--blue)}
   button{font:inherit;cursor:pointer;background:#fff;color:var(--blue);border:1px solid var(--blue);border-radius:.35rem;padding:.35rem .65rem}
   :focus-visible{outline:3px solid #c67722;outline-offset:3px}
   .small{font-size:.84rem;color:var(--muted)}
   .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:.55rem;margin:.7rem 0}
   .metric{background:#f3f7fc;border:1px solid var(--line);border-radius:.35rem;padding:.55rem;font-size:.8rem}
-  output{font-weight:700;color:var(--blue)}
-  .metric output{display:block;font-size:1.18rem}
+  output{font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+  .metric output{display:block;font-size:1.18rem;overflow-wrap:anywhere}
   .metric.scheduled output{color:var(--orange)}.metric.failure output{color:var(--red)}.metric.operating output{color:var(--green)}
   svg{display:block;width:100%;overflow:visible}
   svg text{font:15px system-ui,sans-serif;fill:var(--ink)}
@@ -41,7 +43,7 @@
   .key .scheduled::before{border-color:var(--orange);border-top-style:dashed}
   .key .failure::before{border-color:var(--red);border-top-style:dotted}
   .key .operating::before{border-color:var(--green);border-top-style:dashed}
-  .optimum-readout{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .4rem;margin:.25rem 0 0}
+  .optimum-readout{display:grid;grid-template-columns:1ch minmax(0,8rem) minmax(0,1fr);align-items:baseline;gap:0 .4rem;margin:.25rem 0 0;overflow-wrap:anywhere}
   .optimum-readout b,.optimum-readout output{color:var(--purple)}
   svg .optimum-star{fill:#4d2a71;font-size:20px;paint-order:stroke fill;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
   .map-gallery,.plot-notes{grid-column:1/-1;scroll-margin-top:1rem}

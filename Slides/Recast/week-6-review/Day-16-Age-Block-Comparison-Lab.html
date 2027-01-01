@@ -26,6 +26,10 @@
   button,select,input[type="range"]{cursor:pointer}
   :focus-visible{outline:3px solid #c67722;outline-offset:3px}
   output{color:var(--blue);font-weight:700}
+  output,#timeline-time{font-variant-numeric:tabular-nums}
+  #inputs label:has(>output){display:grid;grid-template-columns:minmax(0,1fr) 9ch}
+  #inputs label>output{text-align:right}
+  #inputs .range-control select{flex:0 0 6.9rem;min-width:0}
   .range-control{margin:.2rem 0 .8rem}
   .small{font-size:.86rem;color:var(--muted)}
   .key{font-size:.8rem;margin-bottom:0}
@@ -33,11 +37,11 @@
   .block{color:var(--orange)}
   svg{display:block;width:100%;max-height:24rem;overflow:visible}
   svg text{font:13px system-ui,sans-serif;fill:var(--ink)}
-  .compare-table{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums;margin-bottom:.7rem}
+  .compare-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums;margin-bottom:.7rem}
   .compare-table caption{text-align:left;margin-bottom:.3rem}
-  .compare-table th,.compare-table td{text-align:right;padding:.4rem .35rem;border-bottom:1px solid var(--line)}
+  .compare-table th,.compare-table td{text-align:right;padding:.4rem .35rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
   .compare-table th:first-child{text-align:left}
-  .compare-table tbody th{width:44%}
+  .compare-table thead th:first-child{width:44%}
   .notes{margin-top:.8rem;padding-top:.8rem;border-top:1px solid var(--line)}
   .notes p:last-child,.chart p:last-child{margin-bottom:0}
   .reading{background:#f1f5fa;border-radius:.35rem;padding:.55rem .65rem;margin-bottom:.65rem}
@@ -52,26 +56,39 @@
   .lifetime-summary strong{color:#183c71}
   .timeline-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin:.7rem 0}
   .timeline-controls label{justify-content:flex-start}
+  .timeline-setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));max-width:44rem;align-items:end}
+  .timeline-setup label{display:grid;justify-content:stretch;min-width:0}
+  .timeline-setup select{width:100%;min-width:0}
+  .timeline-model-control{min-width:0}
+  .timeline-slider{display:grid;grid-template-columns:minmax(0,1fr) 8ch;align-items:center;gap:.4rem;min-height:2rem}
+  .timeline-slider output{text-align:right}
   #timeline-point-field[hidden]{display:none}
-  #timeline-point{width:8rem;margin:0}
+  #timeline-point{width:100%;min-width:0;margin:0}
   .timeline-controls button:disabled{opacity:.55;cursor:default}
-  .timeline-controls strong{font-variant-numeric:tabular-nums}
+  #timeline-play{width:5.5rem}
+  #timeline-step{width:7rem}
+  #timeline-restart{width:5.75rem}
+  .timeline-clock{min-width:14ch;white-space:nowrap}
   .timeline-chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45rem}
   .timeline-lanes{display:grid;grid-template-rows:repeat(2,36px);align-items:center;font-weight:700}
   .timeline-key{margin:.15rem 0 .7rem}
   .timeline-failure{color:#a43740}
   .timeline-scheduled{color:var(--orange)}
+  .timeline-booking-key{display:inline-block;height:.9em;border-left:2px solid var(--muted);vertical-align:-.1em;margin-right:.24em}
+  .timeline-booking-key.projected{border-left-style:dashed}
   .timeline-event{margin-bottom:.75rem}
   .timeline-tables{display:grid;gap:.7rem 1.25rem}
   .timeline-tables h3{font-size:1rem;margin:0 0 .25rem}
-  .timeline-history{max-height:16rem;overflow:auto}
+  .timeline-history{max-height:16rem;overflow:auto;scrollbar-gutter:stable}
   .timeline-history thead{position:sticky;top:0;background:#fff}
   .batch-controls label{flex-direction:column;align-items:flex-start}
-  .batch-controls input{font:inherit;width:6.5rem}
+  .batch-controls input{font:inherit;width:6.5rem;font-variant-numeric:tabular-nums}
+  #batch-runs,#batch-cycles{width:6rem;font-variant-numeric:tabular-nums}
   .batch-controls button{align-self:end}
   #batch-plot{--age-prediction:#79a7e0;--block-prediction:#e8af76}
   .timeline-tables .compare-table{margin:0}
-  .timeline-tables .compare-table tbody th{width:auto;font-weight:500}
+  .timeline-history thead th:nth-child(2){width:22%}
+  .timeline-tables .compare-table tbody th{font-weight:500}
   .timeline-tables td:first-child{text-align:left}
   @media(min-width:36rem) and (max-width:47.99rem),(min-width:64rem){
     .timeline-tables{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -89,7 +106,7 @@
 </style>
 <main>
   <h1>Compare age and block replacement</h1>
-  <p>The cost plots use the same Weibull lifetime model and replacement costs for both policies. Each change is instantaneous and installs an independent new part.</p>
+  <p>Compare both policies with the same lifetime model and replacement costs. Each change is instantaneous and installs a new part.</p>
   <nav class="links small" aria-label="Related labs and slides">
     <a href="#replacement-timeline">Single simulation</a>
     <a href="#batch-simulation">Batch simulation</a>
@@ -125,17 +142,13 @@
     <div class="results">
       <section class="card" id="replacement-timeline" aria-labelledby="timeline-heading">
         <h2 id="timeline-heading">1. Simulate one pair of histories</h2>
-        <div class="timeline-controls">
+        <div class="timeline-controls timeline-setup">
           <label for="timeline-mode">Lifetime model
             <select id="timeline-mode">
               <option value="weibull" selected>Weibull simulation</option>
               <option value="point">Deterministic · one lifetime</option>
-              <option value="fixed">Fixed-lifetime example</option>
+              <option value="fixed">Scripted early failure</option>
             </select>
-          </label>
-          <label id="timeline-point-field" hidden>Common lifetime
-            <input id="timeline-point" type="range" min=".25" max="24" step=".05" value="2" disabled>
-            <output id="timeline-point-read" for="timeline-point">2 h</output>
           </label>
           <label for="timeline-blocks">Single-run window
             <select id="timeline-blocks">
@@ -145,7 +158,15 @@
               <option value="12">12 calendar blocks</option>
             </select>
           </label>
-          <button type="button" id="timeline-resample">New sample</button>
+          <div class="timeline-model-control">
+            <label id="timeline-point-field" hidden>Common lifetime
+              <span class="timeline-slider">
+                <input id="timeline-point" type="range" min=".25" max="24" step=".05" value="2" disabled>
+                <output id="timeline-point-read" for="timeline-point">2 h</output>
+              </span>
+            </label>
+            <button type="button" id="timeline-resample">New sample</button>
+          </div>
         </div>
         <p class="small" id="timeline-settings"></p>
         <p class="small" id="timeline-description"></p>
@@ -153,16 +174,18 @@
           <button type="button" id="timeline-play">Play</button>
           <button type="button" id="timeline-step">Next event</button>
           <button type="button" id="timeline-restart">Restart</button>
-          <strong>Hour <span id="timeline-time">0</span></strong>
+          <strong class="timeline-clock">Hour <span id="timeline-time">0</span></strong>
         </div>
         <div class="timeline-chart">
           <div class="timeline-lanes" aria-hidden="true"><span class="age">Age</span><span class="block">Block</span></div>
-          <svg id="timeline-plot" height="96" role="img" aria-label="Replacement timelines on the same clock"></svg>
+          <svg id="timeline-plot" height="96" role="img" aria-label="Age and block timelines with completed, upcoming and cancelled bookings"></svg>
         </div>
         <p class="key timeline-key">
           <span><b class="timeline-failure" aria-hidden="true">×</b> Failure change</span>
           <span><b class="timeline-scheduled" aria-hidden="true">●</b> Scheduled change</span>
           <span><b aria-hidden="true">○</b> Next booking</span>
+          <span><i class="timeline-booking-key" aria-hidden="true"></i>Later calendar booking</span>
+          <span><i class="timeline-booking-key projected" aria-hidden="true"></i>Later age booking if no more failures</span>
           <span><b aria-hidden="true">⊘</b> Cancelled booking</span>
         </p>
         <p class="reading small timeline-event" id="timeline-event" role="status"></p>
@@ -703,7 +726,6 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
 </script>
 <script>
   {
-    const example = { interval: 5, firstLifetime: 3, laterLifetime: 8, end: 8, axisEnd: 14 };
     const mode = byId('timeline-mode');
     const resample = byId('timeline-resample');
     const play = byId('timeline-play');
@@ -714,27 +736,27 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       { id: 'age', label: 'Age', y: 18, events: [] },
       { id: 'block', label: 'Block', y: 54, events: [] }
     ];
-    let interval, endHour, axisEnd, ticks, eventHours;
+    let interval, endHour, ticks, eventHours;
     let hour = 0;
     let timer;
     let lastEventHour, wasComplete;
 
-    const x = time => (2 + 95 * time / axisEnd) + '%';
+    const x = time => (2 + 95 * time / endHour) + '%';
     const hourLabel = time => number(time, 3);
 
     function configureRun() {
-      const fixed = mode.value === 'fixed';
+      const scripted = mode.value === 'fixed';
       const settings = comparisonSettings();
       const { beta, eta, gamma, point } = settings;
       const calendarBlocks = Number(byId('timeline-blocks').value);
-      interval = fixed ? example.interval : read('age');
-      endHour = fixed ? example.end : calendarBlocks
+      interval = read('age');
+      endHour = calendarBlocks
         ? Number((interval * calendarBlocks).toFixed(8)) : Number(byId('plot-end').value);
-      axisEnd = fixed ? example.axisEnd : endHour;
-      ticks = fixed ? [0, example.firstLifetime, interval, endHour, 2 * interval, endHour + interval]
-        : Array.from({ length: 5 }, (_, index) => index * endHour / 4);
+      ticks = Array.from({ length: 5 }, (_, index) => index * endHour / 4);
 
-      const lifetimeAt = fixed ? index => index === 0 ? example.firstLifetime : example.laterLifetime
+      const firstLifetime = 0.6 * interval;
+      const laterLifetime = 1.6 * interval;
+      const lifetimeAt = scripted ? index => index === 0 ? firstLifetime : laterLifetime
         : point ? () => point : index => {
           const u = draws[index] ??= Math.max(Number.EPSILON, Math.random());
           return weibullLifetimeAt(settings, u);
@@ -746,25 +768,48 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       }
       eventHours = [...new Set(lanes.flatMap(lane => lane.events.map(event => event.time)))].sort((a, b) => a - b);
 
-      resample.hidden = fixed || Boolean(point);
-      byId('timeline-blocks').disabled = fixed;
+      resample.hidden = scripted || Boolean(point);
       byId('timeline-point-field').hidden = !point;
       byId('timeline-point').disabled = !point;
       show('timeline-point-read', ageText(read('timeline-point')));
       for (const id of ['beta', 'eta', 'gamma']) byId(id).disabled = Boolean(point);
       const timing = ' · Planned interval ' + ageText(interval) + ' · Run length ' + ageText(endHour);
-      show('timeline-settings', fixed
-        ? 'Planned interval 5 h · First lifetime 3 h · Later lifetimes 8 h'
-        : (point ? 'Every part lasts ' + ageText(point)
-          : 'β = ' + number(beta) + ' · η = ' + ageText(eta) + ' · γ = ' + ageText(gamma)) + timing);
-      show('timeline-description', fixed
-        ? 'Step through the same failure and two scheduled changes. Costs come from the sliders.'
+      const lifetimes = scripted ? 'First lifetime ' + ageText(firstLifetime) + ' · Later lifetimes ' + ageText(laterLifetime)
+        : point ? 'Every part lasts ' + ageText(point)
+          : 'β = ' + number(beta) + ' · η = ' + ageText(eta) + ' · γ = ' + ageText(gamma);
+      show('timeline-settings', lifetimes + timing);
+      show('timeline-description', scripted
+        ? 'The first part fails 60% of the way to the first booking. Later parts live 160% of the planned interval, so they reach their bookings.'
         : point ? 'All lifetime probability is at one age. A booking at that age counts as one scheduled replacement.'
         : 'Both policies use the same Weibull draw for each installation number. Change β to compare shapes using those draws, or choose New sample for fresh draws.');
       lastEventHour = undefined;
       wasComplete = undefined;
       showTime(0);
       pause();
+    }
+
+    function upcomingBookings(policy, next, y) {
+      const isAge = policy === 'age';
+      const labelTimes = 0.95 * chart.clientWidth * interval / endHour >= 54;
+      const bookings = [];
+      for (let offset = 0; ; offset++) {
+        const time = next + offset * interval;
+        if (time > endHour + 1e-9) break;
+        const position = x(time);
+        const title = offset === 0 ? 'Next booking'
+          : isAge ? 'Later age booking if no more failures' : 'Later calendar booking';
+        const mark = offset === 0
+          ? '<circle cx="' + position + '" cy="' + y + '" r="5" fill="white" stroke="var(--ink)" stroke-width="2" />'
+          : '<line x1="' + position + '" x2="' + position + '" y1="' + (y - 6) + '" y2="' + (y + 6) +
+            '" stroke="var(--muted)" stroke-width="2" stroke-dasharray="' + (isAge ? '2 2' : '') + '" />';
+        const text = labelTimes
+          ? '<text x="' + position + '" y="' + (y - 9) + '" text-anchor="' +
+            (time > 0.96 * endHour ? 'end' : 'middle') + '" style="font-size:10px">' + hourLabel(time) + '</text>'
+          : '';
+        bookings.push('<g data-booking="' + time + '"><title>' + title + ' at hour ' + hourLabel(time) +
+          '</title><circle cx="' + position + '" cy="' + y + '" r="8" fill="transparent" />' + mark + text + '</g>');
+      }
+      return bookings.join('');
     }
 
     function drawTimeline() {
@@ -775,18 +820,17 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         const seen = events.filter(event => event.time <= hour);
         const next = seen.at(-1)?.nextBooking ?? interval;
         show('timeline-' + id + '-booking', 'Next booking at hour ' + hourLabel(next) + ' · ' + ageText(next - hour) + ' away');
-        const line = '<line x1="' + x(0) + '" x2="' + x(axisEnd) + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)" stroke-width="2" />' +
+        const line = '<line x1="' + x(0) + '" x2="' + x(endHour) + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)" stroke-width="2" />' +
           '<line x1="' + x(0) + '" x2="' + x(hour) + '" y1="' + y + '" y2="' + y + '" stroke="var(--' + (id === 'age' ? 'blue' : 'orange') + ')" stroke-width="3" />';
-        const bookingMark = next <= axisEnd
-          ? '<circle cx="' + x(next) + '" cy="' + y + '" r="5" fill="white" stroke="var(--ink)" stroke-width="2" />' : '';
-        const cancelled = seen.findLast(event => event.failure && event.booking !== event.nextBooking)?.booking;
-        const cancelledMark = cancelled <= axisEnd
-          ? '<text x="' + x(cancelled) + '" y="' + (y + 5) + '" text-anchor="middle" style="fill:var(--muted);font-size:17px;paint-order:stroke;stroke:white;stroke-width:2">⊘</text>' : '';
+        const cancelledMarks = seen.filter(event => event.failure && event.booking !== event.nextBooking && event.booking <= endHour)
+          .map(({ booking }) => '<text x="' + x(booking) + '" y="' + (y + 5) +
+            '" text-anchor="middle" style="fill:var(--muted);font-size:17px;paint-order:stroke;stroke:white;stroke-width:2">⊘<title>Cancelled booking at hour ' +
+            hourLabel(booking) + '</title></text>').join('');
         const eventMarks = seen.map(({ failure, time }) => {
           if (!failure) return '<circle cx="' + x(time) + '" cy="' + y + '" r="5" fill="var(--orange)" />';
           return '<text x="' + x(time) + '" y="' + (y + 6) + '" text-anchor="middle" style="fill:#a43740;font-size:22px;font-weight:700;paint-order:stroke;stroke:white;stroke-width:2">×</text>';
         });
-        return line + cancelledMark + eventMarks.join('') + bookingMark;
+        return '<g data-policy="' + id + '">' + line + cancelledMarks + eventMarks.join('') + upcomingBookings(id, next, y) + '</g>';
       });
       chart.innerHTML = marks.join('') + cursor + tracks.join('');
     }
@@ -865,21 +909,22 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     });
     byId('planned').addEventListener('input', updateHistories);
     byId('failed').addEventListener('input', updateHistories);
-    for (const id of ['beta', 'eta', 'gamma', 'age', 'plot-end', 'timeline-point', 'timeline-blocks']) {
+    for (const id of ['age', 'plot-end', 'timeline-point', 'timeline-blocks']) {
+      byId(id).addEventListener('input', configureRun);
+    }
+    for (const id of ['beta', 'eta', 'gamma']) {
       byId(id).addEventListener('input', () => {
-        if (mode.value !== 'fixed') configureRun();
+        if (mode.value === 'weibull') configureRun();
       });
     }
-    byId('inputs').addEventListener('reset', () => requestAnimationFrame(() => {
-      if (mode.value !== 'fixed') configureRun();
-      else updateHistories();
-    }));
+    byId('inputs').addEventListener('reset', () => requestAnimationFrame(configureRun));
     mode.addEventListener('change', configureRun);
     resample.addEventListener('click', () => {
       draws.length = 0;
       configureRun();
     });
     configureRun();
+    new ResizeObserver(drawTimeline).observe(chart);
   }
 </script>
 <script>

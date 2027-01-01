@@ -20,6 +20,7 @@
   legend { font-weight:700; color:#183c71; font-size:1.16rem; padding:0; margin-bottom:.55rem; }
   label { display:block; font-size:.92rem; font-weight:650; }
   input,select,button { font:inherit; border-radius:.35rem; }
+  input[type="number"],output { font-variant-numeric:tabular-nums; }
   input,select { display:block; width:100%; margin:.22rem 0 .7rem; min-height:2.3rem; border:1px solid #a8bdd6; padding:.28rem .44rem; color:var(--ink); background:white; }
   .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
   button { padding:.45rem .7rem; border:1px solid var(--blue); cursor:pointer; }
@@ -31,7 +32,7 @@
   .status { min-height:2.75rem; margin:.65rem 0 0; }
   .stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; margin:.85rem 0; }
   .stat { background:#f3f7fc; border:1px solid var(--line); border-radius:.35rem; padding:.55rem; }
-  .stat output { display:block; font-size:1.4rem; color:var(--blue); font-weight:700; }
+  .stat output { display:block; font-size:1.4rem; color:var(--blue); font-weight:700; overflow-wrap:anywhere; }
   .comparison-toggle { display:flex; gap:.5rem; align-items:center; width:fit-content; }
   .comparison-toggle input { width:1rem; min-height:0; height:1rem; margin:0; accent-color:var(--blue); }
   .long-stats .stat { border-color:#ead6c1; background:#fbf5ee; }
@@ -47,9 +48,9 @@
   .chart-note { min-height:2.8rem; margin-bottom:.7rem; }
   details { border-top:1px solid var(--line); padding-top:.55rem; }
   summary { cursor:pointer; color:var(--blue); font-weight:650; }
-  .table-wrap { overflow:auto; max-height:20rem; margin-top:.5rem; }
-  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:.9rem; }
-  th,td { text-align:right; padding:.3rem .4rem; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .table-wrap { overflow:auto; scrollbar-gutter:stable; max-height:20rem; margin-top:.5rem; }
+  table { table-layout:fixed; border-collapse:collapse; width:100%; min-width:36rem; font-variant-numeric:tabular-nums; font-size:.9rem; }
+  th,td { text-align:right; padding:.3rem .4rem; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
   th { position:sticky; top:0; background:#fff; }
   tr.best { background:#e5f2eb; font-weight:700; }
   @media (max-width:46rem) { .layout { grid-template-columns:1fr; } }
