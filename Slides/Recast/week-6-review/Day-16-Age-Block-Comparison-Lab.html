@@ -86,6 +86,23 @@
   #batch-runs,#batch-cycles{width:6rem;font-variant-numeric:tabular-nums}
   .batch-controls button{align-self:end}
   #batch-plot{--age-prediction:#79a7e0;--block-prediction:#e8af76}
+  #batch-plot{cursor:crosshair}
+  .batch-inspector{border-top:1px solid var(--line);padding-top:.85rem;margin-top:1rem}
+  .batch-inspector h3,.batch-sample h4{margin:0 0 .4rem;color:#183c71}
+  .batch-inspector :is(input,select,output){font-variant-numeric:tabular-nums}
+  #batch-inspect-interval,#batch-inspect-policy{width:7rem}
+  #batch-history-play{width:8rem}
+  #batch-history-reset{width:7rem}
+  .batch-clock{display:grid;grid-template-columns:minmax(0,1fr) 10ch;align-items:center;gap:.6rem;min-width:0;margin-bottom:.5rem}
+  .batch-clock label{grid-column:1/-1}
+  .batch-clock output{text-align:right}
+  .batch-sample-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem}
+  .batch-sample{min-width:0;border:1px solid var(--line);border-radius:.45rem;padding:.65rem .75rem}
+  .batch-sample p{margin:0;overflow-wrap:anywhere}
+  .batch-sample-outcomes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .batch-sample svg{max-height:7rem}
+  .batch-pager{display:flex;flex-wrap:wrap;gap:.4rem .65rem;align-items:center;margin-top:.65rem}
+  @media(min-width:68rem){.batch-sample-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .timeline-tables .compare-table{margin:0}
   .timeline-history thead th:nth-child(2){width:22%}
   .timeline-tables .compare-table tbody th{font-weight:500}
@@ -235,6 +252,37 @@
             <tbody id="batch-best"></tbody>
           </table>
           <p class="small">The solid curves divide total cost by total operating time across runs. The dashed curves use the cost-rate models derived in the lecture.</p>
+          <section class="batch-inspector" aria-labelledby="batch-inspect-heading">
+            <h3 id="batch-inspect-heading">Inspect simulated histories</h3>
+            <p class="small">Click the chart to choose an interval, or drag vertically to select a cost range for the chosen policy. The controls below offer the same selection.</p>
+            <form id="batch-inspect" class="timeline-controls batch-controls">
+              <label>Tested interval <select id="batch-inspect-interval"></select></label>
+              <label>Filter by cost of <select id="batch-inspect-policy"><option value="age">Age</option><option value="block">Block</option></select></label>
+              <label>Min cost ($/h)<input id="batch-inspect-min" type="number" min="0" step="any" placeholder="Any"></label>
+              <label>Max cost ($/h)<input id="batch-inspect-max" type="number" min="0" step="any" placeholder="Any"></label>
+              <button type="submit">Apply cost filter</button>
+              <button type="button" id="batch-inspect-clear">Clear costs</button>
+            </form>
+            <p class="reading small" id="batch-match-status" role="status"></p>
+            <div id="batch-history-controls" hidden>
+              <div class="timeline-controls">
+                <button type="button" id="batch-history-play">Play histories</button>
+                <button type="button" id="batch-history-reset">Reset clock</button>
+                <p class="key"><span class="timeline-failure">× Failure</span><span class="timeline-scheduled">● Scheduled change</span></p>
+              </div>
+              <div class="batch-clock">
+                <label for="batch-history-clock">Elapsed time across the displayed runs</label>
+                <input id="batch-history-clock" type="range" min="0" max="1" step="any" value="0">
+                <output id="batch-history-time" for="batch-history-clock"></output>
+              </div>
+              <div id="batch-sample-grid" class="batch-sample-grid"></div>
+              <div class="batch-pager">
+                <button type="button" id="batch-page-prev">Previous runs</button>
+                <button type="button" id="batch-page-next">Next runs</button>
+                <p class="small" id="batch-page-status"></p>
+              </div>
+            </div>
+          </section>
         </div>
       </section>
       <section class="card" aria-labelledby="compare-heading">
@@ -383,9 +431,9 @@ function weibullLifetimeAt({ beta, eta, gamma }, uniform) {
   return gamma + eta * (-Math.log1p(-uniform)) ** (1 / beta);
 }
 
-function newLifetimeDraws(settings) {
+function newLifetimeDraws(settings, uniform = Math.random) {
   const values = [];
-  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, Math.random()));
+  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, uniform()));
 }
 
 function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, cycles = Infinity, onChange }) {
@@ -501,6 +549,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     stars.filter(best => best.age >= start && best.age <= end).map(best =>
       '<text x="' + x(best.age) + '" y="' + y(best.cost) + '" text-anchor="middle" dominant-baseline="central" style="fill:var(--' + (best.color ?? 'blue') + ');font-size:' + (best.size ?? 19) + 'px;paint-order:stroke;stroke:#fff;stroke-width:1.4">' + (best.glyph ?? '★') + '</text>'
     ).join('');
+  return { left, right, top, bottom, x, y };
 }
 </script>
 <script>
@@ -932,14 +981,41 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
   const form = byId('batch-controls');
   const run = byId('batch-run');
   const mode = byId('timeline-mode');
+  const chart = byId('batch-plot');
+  const intervalSelect = byId('batch-inspect-interval');
+  const policySelect = byId('batch-inspect-policy');
+  const minInput = byId('batch-inspect-min');
+  const maxInput = byId('batch-inspect-max');
+  const historyClock = byId('batch-history-clock');
+  const historyPlay = byId('batch-history-play');
   const policies = [
     { name: 'Age', key: 'age', color: 'blue', block: false },
     { name: 'Block', key: 'block', color: 'orange', block: true }
   ];
+  const pageSize = 4;
+  const historyStart = 43, historyEnd = 305;
   let currentRun = 0;
+  let batch, geometry, selection, brush, historyTimer;
+  let page = 0, matches = [], displayed = [], elapsed = 0, endTime = 0;
+
+  function lifetimeDraws(settings, seed) {
+    if (settings.point) return () => settings.point;
+    return newLifetimeDraws(settings, () => {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return (seed + 0.5) / 4294967296;
+    });
+  }
+
+  function stopHistoryPlayback() {
+    clearInterval(historyTimer);
+    historyTimer = undefined;
+    historyPlay.textContent = 'Play histories';
+  }
 
   function clearBatch() {
     currentRun++;
+    stopHistoryPlayback();
+    batch = brush = null;
     byId('batch-results').hidden = true;
     run.disabled = mode.value === 'fixed';
     show('batch-status', run.disabled
@@ -947,11 +1023,13 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       : 'Run a batch to compare sample histories with the lecture’s expected cost rates.');
   }
 
-  function drawBatch(times, summaries, model, runs, cycles) {
+  function drawBatch(model) {
+    const { times, summaries, seeds, cycles } = batch;
+    const runs = seeds.length;
     const curves = [];
     for (const { color, key } of policies) {
-      for (const history of summaries[key].histories) {
-        curves.push([times.map((t, index) => [t, history[index]]), color, '', .8, .22]);
+      for (let trial = 0; trial < Math.min(12, runs); trial++) {
+        curves.push([times.map((t, index) => [t, summaries[key].rates[index][trial]]), color, '', .8, .22]);
       }
     }
     const bestRows = policies.map(({ color, key, name }) => {
@@ -961,16 +1039,146 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       curves.push([pooled, color, '', 2.6], [expected, key + '-prediction', '5 4', 1.8]);
       return { name, pooled: lowestVisibleRate(pooled), expected: lowestVisibleRate(expected) };
     });
-    const maximum = Math.max(1, ...curves.flatMap(([points]) => points.map(([, cost]) => cost)));
-    plot('batch-plot', { start: times[0], end: times.at(-1), max: maximum * 1.06,
+    const max = Math.max(1, ...policies.flatMap(({ key }) => summaries[key].rates.map(rates => Math.max(...rates)))) * 1.06;
+    geometry = { max, ...plot('batch-plot', { start: times[0], end: times.at(-1), max,
       xTicks: sample(times[0], times.at(-1), 5, time => time).map(([time]) => time),
-      label: 'Cost ($/h)', horizontal: 'Planned interval tₚ (h)', curves, dots: [] });
+      label: 'Cost ($/h)', horizontal: 'Planned interval tₚ (h)', curves, dots: [] }) };
+    chart.insertAdjacentHTML('beforeend', '<g id="batch-selection-mark" clip-path="url(#batch-plot-clip)" pointer-events="none"></g>');
     const display = best => ageText(best.age) + ' at ' + rate(best.cost);
     byId('batch-best').innerHTML = bestRows.map(({ name, pooled, expected }) =>
       '<tr><th scope="row">' + name + '</th><td>' + display(pooled) + '</td><td>' + display(expected) + '</td></tr>').join('');
     byId('batch-results').hidden = false;
     show('batch-status', 'Completed ' + runs.toLocaleString() + ' runs at each of ' + times.length +
       ' planned intervals, with ' + cycles + ' complete cycles per run and policy.');
+    intervalSelect.innerHTML = times.map((time, index) => '<option value="' + index + '">' + ageText(time) + '</option>').join('');
+    intervalSelect.value = String(nearestInterval(read('age')));
+    minInput.value = maxInput.value = '';
+    applyInspection();
+  }
+
+  function nearestInterval(time) {
+    return batch.times.reduce((closest, candidate, index, times) =>
+      Math.abs(candidate - time) < Math.abs(times[closest] - time) ? index : closest, 0);
+  }
+
+  function drawSelection(current, highlight) {
+    const { x, y, top, bottom, max } = geometry;
+    const { index, key, min, upper } = current;
+    const position = x(batch.times[index]);
+    const rangeTop = y(Math.min(max, upper));
+    const rangeBottom = y(Math.min(max, min));
+    const color = policies.find(policy => policy.key === key).color;
+    const band = min > 0 || Number.isFinite(upper)
+      ? '<rect x="' + (position - 5) + '" y="' + rangeTop + '" width="10" height="' +
+        Math.max(1, rangeBottom - rangeTop) + '" fill="var(--purple)" opacity=".25"/>' : '';
+    const dots = highlight.map(trial => '<circle cx="' + position + '" cy="' +
+      y(batch.summaries[key].rates[index][trial]) + '" r="2.6" fill="var(--' + color + ')" stroke="white" stroke-width=".8"/>').join('');
+    byId('batch-selection-mark').innerHTML = band + '<path d="M' + position + ' ' + top + 'V' + bottom +
+      '" stroke="var(--purple)" stroke-dasharray="3 3"/>' + dots;
+  }
+
+  function applyInspection() {
+    if (!batch || !byId('batch-inspect').reportValidity()) return;
+    const min = minInput.value === '' ? 0 : minInput.valueAsNumber;
+    const upper = maxInput.value === '' ? Infinity : maxInput.valueAsNumber;
+    if (min > upper) {
+      show('batch-match-status', 'Choose a maximum cost at least as large as the minimum.');
+      return;
+    }
+    const index = Number(intervalSelect.value), key = policySelect.value;
+    selection = { index, key, min, upper };
+    const costs = batch.summaries[key].rates[index];
+    matches = [];
+    costs.forEach((cost, trial) => {
+      const displayedCost = Number(cost.toFixed(2));
+      if (displayedCost >= min && displayedCost <= upper) matches.push(trial);
+    });
+    page = 0;
+    show('batch-match-status', matches.length.toLocaleString() + ' of ' + costs.length.toLocaleString() +
+      ' runs match at ' + ageText(batch.times[index]) + (matches.length ? '.' : '. Widen the cost range or choose another interval.'));
+    renderHistoryPage();
+  }
+
+  function historyX(time) {
+    return historyStart + (historyEnd - historyStart) * time / endTime;
+  }
+
+  function renderHistoryPage() {
+    stopHistoryPlayback();
+    const first = page * pageSize;
+    displayed = matches.slice(first, first + pageSize);
+    drawSelection(selection, displayed);
+    byId('batch-history-controls').hidden = !displayed.length;
+    if (!displayed.length) {
+      byId('batch-sample-grid').innerHTML = '';
+      return;
+    }
+
+    const { settings, seeds, times, cycles, summaries } = batch;
+    const index = selection.index;
+    const rows = displayed.map(trial => {
+      const lifetimeAt = lifetimeDraws(settings, seeds[trial]);
+      const histories = policies.map(policy => {
+        const events = [];
+        const result = simulateReplacement({ interval: times[index], lifetimeAt, block: policy.block, cycles,
+          onChange: event => events.push(event) });
+        return { policy, ...result, events };
+      });
+      return { trial, histories };
+    });
+    endTime = Math.max(...rows.flatMap(row => row.histories.map(history => history.time)));
+    byId('batch-sample-grid').innerHTML = rows.map(({ trial, histories }) => {
+      const timeline = histories.map(({ policy, time, events }, lane) => {
+        const y = 15 + 24 * lane;
+        const line = 'M' + historyStart + ' ' + y + 'H' + historyX(time);
+        const crosses = events.filter(event => event.failure).map(event => {
+          const x = historyX(event.time);
+          return 'M' + (x - 2) + ' ' + (y - 2) + 'l4 4m0 -4l-4 4';
+        }).join('');
+        const scheduled = events.filter(event => !event.failure).map(event =>
+          '<circle cx="' + historyX(event.time) + '" cy="' + y + '" r="2" fill="var(--orange)"/>').join('');
+        return '<text x="2" y="' + (y + 4) + '" style="font-size:11px;fill:var(--' + policy.color + ')">' + policy.name +
+          '</text><path d="' + line + '" stroke="var(--line)" stroke-width="2"/><g clip-path="url(#batch-history-' +
+          trial + ')"><path d="' + line + '" stroke="var(--' + policy.color + ')" stroke-width="2"/><path d="' +
+          crosses + '" fill="none" stroke="#a43740" stroke-width="1.3"/>' + scheduled + '</g>';
+      }).join('');
+      const outcomes = histories.map(({ policy, time, failures, scheduled }) =>
+        '<div><p><strong class="' + policy.key + '">' + policy.name + ' ' + rate(summaries[policy.key].rates[index][trial]) +
+        '</strong> over ' + ageText(time) + '</p><p class="small">' + failures + ' failures · ' + scheduled + ' scheduled</p></div>').join('');
+      return '<article class="batch-sample"><h4>Run ' + (trial + 1) + '</h4>' +
+        '<svg viewBox="0 0 320 68" role="img" aria-label="Age and block replacement timeline for run ' + (trial + 1) +
+        '"><defs><clipPath id="batch-history-' + trial + '"><rect class="batch-history-reveal" x="0" y="0" width="0" height="55"/></clipPath></defs>' +
+        timeline + '<path class="batch-history-cursor" stroke="var(--muted)" stroke-dasharray="2 2"/>' +
+        '<text x="' + historyStart + '" y="62" style="font-size:10px">0</text><text x="' + historyEnd +
+        '" y="62" text-anchor="end" style="font-size:10px">' + ageText(endTime) + '</text></svg>' +
+        '<div class="batch-sample-outcomes">' + outcomes + '</div></article>';
+    }).join('');
+    historyClock.max = endTime;
+    byId('batch-page-prev').disabled = page === 0;
+    byId('batch-page-next').disabled = first + displayed.length >= matches.length;
+    show('batch-page-status', 'Showing ' + (first + 1) + '–' + (first + displayed.length) + ' of ' + matches.length.toLocaleString());
+    showHistoryTime(endTime);
+  }
+
+  function showHistoryTime(time) {
+    elapsed = time;
+    historyClock.value = time;
+    show('batch-history-time', ageText(time));
+    const x = historyX(time);
+    for (const reveal of byId('batch-sample-grid').querySelectorAll('.batch-history-reveal')) reveal.setAttribute('width', x + 2);
+    for (const cursor of byId('batch-sample-grid').querySelectorAll('.batch-history-cursor')) cursor.setAttribute('d', 'M' + x + ' 4V49');
+  }
+
+  function chartPosition(event) {
+    const matrix = chart.getScreenCTM();
+    return matrix && new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+  }
+
+  function brushRange(position) {
+    const { top, bottom, max } = geometry;
+    const cost = y => Math.max(0, Math.min(max, max * (bottom - y) / (bottom - top)));
+    const first = cost(brush.y), last = cost(position.y);
+    return { min: Math.floor(100 * Math.min(first, last)) / 100, upper: Math.ceil(100 * Math.max(first, last)) / 100 };
   }
 
   async function runBatch(event) {
@@ -994,20 +1202,22 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     }
 
     const active = ++currentRun;
+    stopHistoryPlayback();
+    batch = brush = null;
     run.disabled = true;
     byId('batch-results').hidden = true;
     const runs = Number(byId('batch-runs').value);
     const cycles = Number(byId('batch-cycles').value);
-    const displayed = Math.min(12, runs);
+    const seeds = Uint32Array.from({ length: runs }, () => Math.floor(Math.random() * 4294967296));
     const summaries = Object.fromEntries(policies.map(({ key }) => [key, {
       cost: new Float64Array(times.length),
       time: new Float64Array(times.length),
-      histories: Array.from({ length: displayed }, () => new Float64Array(times.length))
+      rates: Array.from({ length: times.length }, () => new Float64Array(runs))
     }]));
     let lastYield = performance.now();
     show('batch-status', 'Simulating the replacement histories…');
     for (let trial = 0; trial < runs; trial++) {
-      const lifetimeAt = point ? () => point : newLifetimeDraws(settings);
+      const lifetimeAt = lifetimeDraws(settings, seeds[trial]);
       for (const [index, interval] of times.entries()) {
         for (const { key, block } of policies) {
           const { time, failures, scheduled } = simulateReplacement({ interval, lifetimeAt, block, cycles });
@@ -1015,7 +1225,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
           const summary = summaries[key];
           summary.cost[index] += cost;
           summary.time[index] += time;
-          if (trial < displayed) summary.histories[trial][index] = cost / time;
+          summary.rates[index][trial] = cost / time;
         }
       }
       if (performance.now() - lastYield > 30) {
@@ -1027,7 +1237,8 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     }
     const life = point ? fixedLife(point) : weibull(beta, eta, gamma);
     const expectedAt = comparisonModel(settings, life, end);
-    drawBatch(times, summaries, times.map(expectedAt), runs, cycles);
+    batch = { times, summaries, settings, seeds, cycles };
+    drawBatch(times.map(expectedAt));
     run.disabled = false;
   }
 
@@ -1038,6 +1249,75 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     byId(id).addEventListener('input', clearBatch);
   }
   byId('inputs').addEventListener('reset', clearBatch);
+  byId('batch-inspect').addEventListener('submit', event => {
+    event.preventDefault();
+    applyInspection();
+  });
+  intervalSelect.addEventListener('change', applyInspection);
+  policySelect.addEventListener('change', applyInspection);
+  byId('batch-inspect-clear').addEventListener('click', () => {
+    minInput.value = maxInput.value = '';
+    applyInspection();
+  });
+  chart.addEventListener('pointerdown', event => {
+    if (!batch || event.button !== 0) return;
+    const { left, right, top, bottom } = geometry;
+    const position = chartPosition(event);
+    if (!position || position.x < left || position.x > right || position.y < top || position.y > bottom) return;
+    const time = batch.times[0] + (position.x - left) * (batch.times.at(-1) - batch.times[0]) / (right - left);
+    brush = { index: nearestInterval(time), y: position.y, clientY: event.clientY, pointerId: event.pointerId };
+    chart.setPointerCapture(event.pointerId);
+  });
+  chart.addEventListener('pointermove', event => {
+    if (!brush || event.pointerId !== brush.pointerId || Math.abs(event.clientY - brush.clientY) < 5) return;
+    const position = chartPosition(event);
+    if (position) drawSelection({ index: brush.index, key: policySelect.value, ...brushRange(position) }, []);
+  });
+  chart.addEventListener('pointerup', event => {
+    if (!brush || event.pointerId !== brush.pointerId) return;
+    const position = chartPosition(event);
+    intervalSelect.value = String(brush.index);
+    if (position && Math.abs(event.clientY - brush.clientY) >= 5) {
+      const { min, upper } = brushRange(position);
+      minInput.value = min;
+      maxInput.value = upper;
+    }
+    brush = null;
+    applyInspection();
+  });
+  chart.addEventListener('pointercancel', () => {
+    if (!brush) return;
+    brush = null;
+    drawSelection(selection, displayed);
+  });
+  byId('batch-page-prev').addEventListener('click', () => {
+    page--;
+    renderHistoryPage();
+  });
+  byId('batch-page-next').addEventListener('click', () => {
+    page++;
+    renderHistoryPage();
+  });
+  historyClock.addEventListener('input', () => {
+    stopHistoryPlayback();
+    showHistoryTime(historyClock.valueAsNumber);
+  });
+  byId('batch-history-reset').addEventListener('click', () => {
+    stopHistoryPlayback();
+    showHistoryTime(0);
+  });
+  historyPlay.addEventListener('click', () => {
+    if (historyTimer !== undefined) {
+      stopHistoryPlayback();
+      return;
+    }
+    if (elapsed >= endTime) showHistoryTime(0);
+    historyPlay.textContent = 'Pause histories';
+    historyTimer = setInterval(() => {
+      showHistoryTime(Math.min(endTime, elapsed + endTime / 90));
+      if (elapsed >= endTime) stopHistoryPlayback();
+    }, 110);
+  });
   clearBatch();
 }
 </script>
