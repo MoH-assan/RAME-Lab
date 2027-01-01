@@ -56,6 +56,27 @@
   .lifetime-summary strong{color:#183c71}
   .timeline-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin:.7rem 0}
   .timeline-controls label{justify-content:flex-start}
+  .timeline-overview{display:grid;gap:.65rem 1rem;align-items:start}
+  .part-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+  .part-metric{min-width:0;background:#f7f9fc;border:1px solid var(--line);border-radius:.4rem;padding:.35rem .45rem}
+  .part-metric h3{font-size:.86rem;color:#183c71;margin:0}
+  .part-metric svg text{font-size:11px}
+  .part-metric-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem;margin:0;font-size:.78rem;font-variant-numeric:tabular-nums}
+  .part-metric-values strong{display:block;overflow-wrap:anywhere}
+  .part-age-key{display:flex;flex-wrap:wrap;gap:.2rem .75rem;margin:.3rem 0;font-size:.8rem;font-variant-numeric:tabular-nums}
+  .part-age-key span{display:inline-block;min-width:8ch}
+  .part-age-key i{display:inline-block;width:1.2em;border-top:2px solid;vertical-align:.25em;margin-right:.2em}
+  .part-age-key .block i{border-top-style:dashed}
+  .part-metrics-note{margin:0}
+  .timeline-seek{flex:1 1 19rem;display:grid;grid-template-columns:auto minmax(5rem,1fr);align-items:center;gap:.55rem}
+  .timeline-seek input{min-width:0;margin:0}
+  @media(min-width:77rem){
+    .timeline-overview{grid-template-columns:minmax(16rem,.84fr) minmax(0,1.16fr)}
+    .timeline-overview .timeline-setup{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:34rem){
+    .part-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
+  }
   .timeline-setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));max-width:44rem;align-items:end}
   .timeline-setup label{display:grid;justify-content:stretch;min-width:0}
   .timeline-setup select{width:100%;min-width:0}
@@ -160,39 +181,72 @@
     <div class="results">
       <section class="card" id="replacement-timeline" aria-labelledby="timeline-heading">
         <h2 id="timeline-heading">1. Simulate one pair of histories</h2>
-        <div class="timeline-controls timeline-setup">
-          <label for="timeline-mode">Lifetime model
-            <select id="timeline-mode">
-              <option value="weibull" selected>Weibull simulation</option>
-              <option value="point">Deterministic · one lifetime</option>
-              <option value="fixed">Scripted early failure</option>
-            </select>
-          </label>
-          <label for="timeline-blocks">Single-run window
-            <select id="timeline-blocks">
-              <option value="range">Use plot range</option>
-              <option value="4">4 calendar blocks</option>
-              <option value="8">8 calendar blocks</option>
-              <option value="12">12 calendar blocks</option>
-            </select>
-          </label>
-          <div class="timeline-model-control">
-            <label id="timeline-point-field" hidden>Common lifetime
-              <span class="timeline-slider">
-                <input id="timeline-point" type="range" min=".25" max="24" step=".05" value="2" disabled>
-                <output id="timeline-point-read" for="timeline-point">2 h</output>
-              </span>
-            </label>
-            <button type="button" id="timeline-resample">New sample</button>
+        <div class="timeline-overview">
+          <div>
+            <div class="timeline-controls timeline-setup">
+              <label for="timeline-mode">Lifetime model
+                <select id="timeline-mode">
+                  <option value="weibull" selected>Weibull simulation</option>
+                  <option value="point">Deterministic · one lifetime</option>
+                  <option value="fixed">Scripted early failure</option>
+                </select>
+              </label>
+              <label for="timeline-blocks">Single-run window
+                <select id="timeline-blocks">
+                  <option value="range">Use plot range</option>
+                  <option value="4">4 calendar blocks</option>
+                  <option value="8">8 calendar blocks</option>
+                  <option value="12">12 calendar blocks</option>
+                </select>
+              </label>
+              <div class="timeline-model-control">
+                <label id="timeline-point-field" hidden>Common lifetime
+                  <span class="timeline-slider">
+                    <input id="timeline-point" type="range" min=".25" max="24" step=".05" value="2" disabled>
+                    <output id="timeline-point-read" for="timeline-point">2 h</output>
+                  </span>
+                </label>
+                <button type="button" id="timeline-resample">New sample</button>
+              </div>
+            </div>
+            <p class="small" id="timeline-settings"></p>
+            <p class="small" id="timeline-description"></p>
+          </div>
+          <div>
+            <div class="part-metrics">
+              <div class="part-metric">
+                <h3>Hazard rate (per h)</h3>
+                <svg id="live-hazard" viewBox="0 0 222 104" role="img" aria-label="Hazard by part age with the current age under each policy"></svg>
+                <p class="part-metric-values"><span class="age">Age <strong id="live-hazard-age"></strong></span><span class="block">Block <strong id="live-hazard-block"></strong></span></p>
+              </div>
+              <div class="part-metric">
+                <h3>Reliability</h3>
+                <svg id="live-reliability" viewBox="0 0 222 104" role="img" aria-label="Reliability by part age with the current age under each policy"></svg>
+                <p class="part-metric-values"><span class="age">Age <strong id="live-reliability-age"></strong></span><span class="block">Block <strong id="live-reliability-block"></strong></span></p>
+              </div>
+              <div class="part-metric">
+                <h3>MTTF (h)</h3>
+                <svg id="live-mttf" viewBox="0 0 222 104" role="img" aria-label="Mean time to failure from installation with the current age under each policy"></svg>
+                <p class="part-metric-values"><span class="age">Age <strong id="live-mttf-age"></strong></span><span class="block">Block <strong id="live-mttf-block"></strong></span></p>
+              </div>
+            </div>
+            <p class="part-age-key">
+              <b>Current part age</b>
+              <span class="age"><i aria-hidden="true"></i>Age <strong id="live-part-age-age"></strong></span>
+              <span class="block"><i aria-hidden="true"></i>Block <strong id="live-part-age-block"></strong></span>
+            </p>
+            <p class="small part-metrics-note" id="live-metrics-note">MTTF is the mean lifetime measured from installation.</p>
           </div>
         </div>
-        <p class="small" id="timeline-settings"></p>
-        <p class="small" id="timeline-description"></p>
         <div class="timeline-controls">
           <button type="button" id="timeline-play">Play</button>
           <button type="button" id="timeline-step">Next event</button>
           <button type="button" id="timeline-restart">Restart</button>
           <strong class="timeline-clock">Hour <span id="timeline-time">0</span></strong>
+          <div class="timeline-seek">
+            <label for="timeline-scrub">Elapsed simulation time</label>
+            <input id="timeline-scrub" type="range" min="0" max="6" step="any" value="0" aria-valuetext="0 h">
+          </div>
         </div>
         <div class="timeline-chart">
           <div class="timeline-lanes" aria-hidden="true"><span class="age">Age</span><span class="block">Block</span></div>
@@ -234,15 +288,16 @@
       </section>
       <section class="card" id="batch-simulation" aria-labelledby="batch-heading">
         <h2 id="batch-heading">2. Estimate the cost curve with repeated runs</h2>
-        <p class="small">Keep the lifetime model and charges fixed and sweep the planned interval. Each run uses the given number of complete cycles per policy. A block cycle can include several failures.</p>
+        <p class="small">Keep the lifetime model and charges fixed and sweep the planned interval.</p>
         <form id="batch-controls" class="timeline-controls batch-controls">
-          <label>Shortest interval (h)<input id="batch-start" type="number" min=".25" max="24" step=".05" value=".25" required></label>
-          <label>Longest interval (h)<input id="batch-end" type="number" min=".25" max="24" step=".05" value="6" required></label>
-          <label>Interval step (h)<input id="batch-step" type="number" min=".25" max="24" step=".05" value=".25" required></label>
-          <label>Runs per interval<select id="batch-runs"><option>50</option><option selected>250</option><option>500</option><option>1000</option></select></label>
-          <label>Cycles per run<select id="batch-cycles"><option>10</option><option selected>30</option><option>100</option></select></label>
+          <label><span>Shortest <i>t</i><sub>p</sub> to test (h)</span><input id="batch-start" type="number" min=".25" max="24" step=".05" value=".25" required></label>
+          <label><span>Longest <i>t</i><sub>p</sub> to test (h)</span><input id="batch-end" type="number" min=".25" max="24" step=".05" value="6" required></label>
+          <label><span><i>t</i><sub>p</sub> step for simulation (h)</span><input id="batch-step" type="number" min=".25" max="24" step=".05" value=".25" required></label>
+          <label><span>Simulations per <i>t</i><sub>p</sub></span><select id="batch-runs"><option>50</option><option selected>250</option><option>500</option><option>1000</option></select></label>
+          <label>Cycles per simulation run<select id="batch-cycles" aria-describedby="batch-cycle-help"><option>10</option><option selected>30</option><option>100</option></select></label>
           <button type="submit" id="batch-run">Run batch</button>
         </form>
+        <p class="small" id="batch-cycle-help">An age cycle ends at any replacement. A block cycle ends at the scheduled change and can include failure replacements along the way.</p>
         <p class="reading small" id="batch-status" role="status"></p>
         <div id="batch-results" hidden>
           <svg id="batch-plot" role="img" aria-label="Simulated cost per operating hour by planned interval for age and block replacement"></svg>
@@ -780,6 +835,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     const resample = byId('timeline-resample');
     const play = byId('timeline-play');
     const step = byId('timeline-step');
+    const scrub = byId('timeline-scrub');
     const chart = byId('timeline-plot');
     const draws = [];
     const lanes = [
@@ -787,6 +843,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       { id: 'block', label: 'Block', y: 54, events: [] }
     ];
     let interval, endHour, ticks, eventHours;
+    let firstPart, laterPart, partAgeEnd, hazardMax, meanMax, location;
     let hour = 0;
     let timer;
     let lastEventHour, wasComplete;
@@ -798,6 +855,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       const scripted = mode.value === 'fixed';
       const settings = comparisonSettings();
       const { beta, eta, gamma, point } = settings;
+      location = gamma;
       const calendarBlocks = Number(byId('timeline-blocks').value);
       interval = read('age');
       endHour = calendarBlocks
@@ -806,6 +864,14 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
 
       const firstLifetime = 0.6 * interval;
       const laterLifetime = 1.6 * interval;
+      firstPart = scripted ? fixedLife(firstLifetime) : point ? fixedLife(point) : weibull(beta, eta, gamma);
+      laterPart = scripted ? fixedLife(laterLifetime) : firstPart;
+      meanMax = 1.12 * Math.max(firstPart.mean, laterPart.mean);
+      partAgeEnd = Math.max(Number(byId('plot-end').value), interval, meanMax);
+      // A decreasing Weibull hazard can diverge at γ. Use a finite chart scale and clip the curve.
+      hazardMax = firstPart.hazard
+        ? Math.max(.01, firstPart.hazard(partAgeEnd), firstPart.hazard(gamma + .03 * eta)) : 1;
+      scrub.max = endHour;
       const lifetimeAt = scripted ? index => index === 0 ? firstLifetime : laterLifetime
         : point ? () => point : index => {
           const u = draws[index] ??= Math.max(Number.EPSILON, Math.random());
@@ -832,10 +898,76 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         ? 'The first part fails 60% of the way to the first booking. Later parts live 160% of the planned interval, so they reach their bookings.'
         : point ? 'All lifetime probability is at one age. A booking at that age counts as one scheduled replacement.'
         : 'Both policies use the same Weibull draw for each installation number. Change β to compare shapes using those draws, or choose New sample for fresh draws.');
+      show('live-metrics-note', firstPart.hazard
+        ? 'MTTF is the mean lifetime measured from installation.'
+        : 'MTTF equals the fixed lifetime. All failure probability is at the marked age, where there is no finite hazard rate.');
       lastEventHour = undefined;
       wasComplete = undefined;
       showTime(0);
       pause();
+    }
+
+    function drawPartMetrics() {
+      const parts = lanes.map(({ id, label, events }) => {
+        const lastChange = events.findLast(event => event.time <= hour);
+        const age = hour - (lastChange?.time ?? 0);
+        const life = lastChange ? laterPart : firstPart;
+        const color = id === 'age' ? 'var(--blue)' : 'var(--orange)';
+        const dash = id === 'block' ? ' stroke-dasharray="4 3"' : '';
+        show('live-part-age-' + id, ageText(age));
+        return { id, label, age, life, color, dash };
+      });
+      const lives = [...new Set(parts.map(part => part.life))];
+      const left = 37, right = 208, top = 9, bottom = 70;
+      const xAge = age => left + (right - left) * age / partAgeEnd;
+      const diagnostics = [
+        { id: 'hazard', max: hazardMax, color: 'var(--purple)', get: (life, age) => life.hazard?.(age) ?? 0,
+          format: value => Number.isFinite(value) ? number(value, 2) : 'Unbounded' },
+        { id: 'reliability', max: 1, color: 'var(--green)', get: (life, age) => life.survival(age),
+          format: value => number(100 * value, 1) + '%' },
+        { id: 'mttf', max: meanMax, color: 'var(--muted)', get: life => life.mean, format: ageText }
+      ];
+      for (const { id, max, color, get, format } of diagnostics) {
+        const y = value => bottom - (bottom - top) * Math.max(0, Math.min(1, value / max));
+        const curves = lives.map(life => {
+          let points;
+          let atom = '';
+          if (!life.hazard && id === 'hazard') {
+            points = [[0, 0], [life.mean, 0]];
+            atom = '<line class="failure-age" x1="' + xAge(life.mean) + '" x2="' + xAge(life.mean) +
+              '" y1="' + top + '" y2="' + bottom + '" stroke="' + color + '" stroke-width="2" stroke-dasharray="2 2">' +
+              '<title>All failure probability at ' + ageText(life.mean) + '</title></line>';
+          } else if (!life.hazard && id === 'reliability') {
+            points = [[0, 1], [life.mean, 1], [life.mean, 0], [partAgeEnd, 0]];
+          } else if (id === 'hazard') {
+            points = [[0, 0], [location, 0], ...sample(location, partAgeEnd, 81, life.hazard)];
+          } else {
+            points = sample(0, partAgeEnd, 81, age => get(life, age));
+          }
+          return '<polyline fill="none" stroke="' + color + '" stroke-width="2" points="' +
+            points.map(([age, value]) => xAge(age) + ',' + y(value)).join(' ') + '"/>' + atom;
+        }).join('');
+        const markers = parts.map(({ id: policy, label, age, life, color, dash }) => {
+          const value = get(life, age);
+          const reading = id === 'hazard' && !life.hazard && age >= life.mean ? 'Point mass' : format(value);
+          show('live-' + id + '-' + policy, reading);
+          const x = xAge(age);
+          const dot = '<circle cx="' + x + '" cy="' + y(value) + '" r="' + (policy === 'age' ? 4 : 2.6) +
+            '" fill="' + color + '" stroke="white" stroke-width="1"/>';
+          return '<g data-policy="' + policy + '" data-part-age="' + age + '"><title>' + label + ' policy, part age ' +
+            ageText(age) + ' · ' + reading + '</title><line x1="' + x + '" x2="' + x + '" y1="' + top +
+            '" y2="' + bottom + '" stroke="' + color + '" stroke-width="2"' + dash + '/>' + dot + '</g>';
+        }).join('');
+        const highest = id === 'reliability' ? '100%' : number(max, 2);
+        const axes = '<path d="M' + left + ' ' + top + 'H' + right + ' M' + left + ' ' + (top + bottom) / 2 + 'H' + right +
+          '" stroke="var(--line)"/><path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right +
+          '" stroke="var(--muted)" fill="none"/>';
+        const labels = '<text x="33" y="13" text-anchor="end">' + highest + '</text>' +
+          '<text x="33" y="74" text-anchor="end">0</text><text x="37" y="84" text-anchor="middle">0</text>' +
+          '<text x="208" y="84" text-anchor="end">' + number(partAgeEnd, 1) + '</text>' +
+          '<text x="123" y="100" text-anchor="middle">Part age (h)</text>';
+        byId('live-' + id).innerHTML = axes + curves + markers + labels;
+      }
     }
 
     function upcomingBookings(policy, next, y) {
@@ -918,7 +1050,10 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     function showTime(nextHour) {
       hour = nextHour;
       show('timeline-time', hourLabel(hour));
+      scrub.value = hour;
+      scrub.setAttribute('aria-valuetext', ageText(hour));
       drawTimeline();
+      drawPartMetrics();
       const complete = hour >= endHour;
       step.disabled = complete;
       const latest = eventHours.findLast(time => time <= hour) ?? null;
@@ -951,6 +1086,10 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     });
     step.addEventListener('click', () => {
       showTime(eventHours.find(time => time > hour) ?? endHour);
+      pause();
+    });
+    scrub.addEventListener('input', () => {
+      showTime(scrub.valueAsNumber);
       pause();
     });
     byId('timeline-restart').addEventListener('click', () => {
