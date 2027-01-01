@@ -50,6 +50,23 @@
   .chart svg{max-height:17rem}
   .lifetime-summary{margin:0 0 .55rem}
   .lifetime-summary strong{color:#183c71}
+  .timeline-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin:.7rem 0}
+  .timeline-controls button:disabled{opacity:.55;cursor:default}
+  .timeline-controls strong{font-variant-numeric:tabular-nums}
+  .timeline-chart{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45rem}
+  .timeline-lanes{display:grid;grid-template-rows:repeat(2,36px);align-items:center;font-weight:700}
+  .timeline-key{margin:.15rem 0 .7rem}
+  .timeline-failure{color:#a43740}
+  .timeline-scheduled{color:var(--orange)}
+  .timeline-event{margin-bottom:.75rem}
+  .timeline-tables{display:grid;gap:.7rem 1.25rem}
+  .timeline-tables h3{font-size:1rem;margin:0 0 .25rem}
+  .timeline-tables .compare-table{margin:0}
+  .timeline-tables .compare-table tbody th{width:auto;font-weight:500}
+  .timeline-tables td:first-child{text-align:left}
+  @media(min-width:36rem) and (max-width:47.99rem),(min-width:64rem){
+    .timeline-tables{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
   #plot-window:empty,#weibull-note:empty{display:none}
   @media(min-width:48rem){
     .layout{grid-template-columns:clamp(14rem,20vw,17rem) minmax(0,1fr)}
@@ -63,8 +80,9 @@
 </style>
 <main>
   <h1>Compare age and block replacement</h1>
-  <p>Use the same Weibull lifetime and replacement costs for both policies. Each change is instantaneous and installs an independent new part.</p>
+  <p>The cost plots use the same Weibull lifetime model and replacement costs for both policies. Each change is instantaneous and installs an independent new part.</p>
   <nav class="links small" aria-label="Related labs and slides">
+    <a href="#replacement-timeline">Timeline animation</a>
     <a href="Day-16-Age-Policy-Lab.html">Age replacement lab</a>
     <a href="Day-16-Block-Cost-Lab.html">Block replacement lab</a>
     <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=28">Related lecture slide</a>
@@ -95,6 +113,45 @@
       <button type="reset">Reset</button>
     </form>
     <div class="results">
+      <section class="card" id="replacement-timeline" aria-labelledby="timeline-heading">
+        <h2 id="timeline-heading">What happens to the booking after a failure?</h2>
+        <p class="small">This demo uses a fixed 5 h planned interval. The first part fails at age 3 h. Each later part lasts 8 h. The tables use the replacement costs from the sliders.</p>
+        <div class="timeline-controls">
+          <button type="button" id="timeline-play">Play</button>
+          <button type="button" id="timeline-step">Next event</button>
+          <button type="button" id="timeline-restart">Restart</button>
+          <strong>Hour <span id="timeline-time">0</span></strong>
+        </div>
+        <div class="timeline-chart">
+          <div class="timeline-lanes" aria-hidden="true"><span class="age">Age</span><span class="block">Block</span></div>
+          <svg id="timeline-plot" height="96" role="img" aria-label="Replacement timelines on the same clock"></svg>
+        </div>
+        <p class="key timeline-key">
+          <span><b class="timeline-failure" aria-hidden="true">×</b> Failure change</span>
+          <span><b class="timeline-scheduled" aria-hidden="true">●</b> Scheduled change</span>
+          <span><b aria-hidden="true">○</b> Next booking</span>
+          <span><b aria-hidden="true">⊘</b> Cancelled booking</span>
+        </p>
+        <p class="reading small timeline-event" id="timeline-event" role="status"></p>
+        <div class="timeline-tables">
+          <div>
+            <h3 class="age" id="age-history">Age policy</h3>
+            <p class="small" id="timeline-age-booking"></p>
+            <table class="compare-table" aria-labelledby="age-history">
+              <thead><tr><th scope="col">Replacement and part age</th><th scope="col">Cost paid</th><th scope="col">Time to next booking</th></tr></thead>
+              <tbody id="timeline-age-history"></tbody>
+            </table>
+          </div>
+          <div>
+            <h3 class="block" id="block-history">Block policy</h3>
+            <p class="small" id="timeline-block-booking"></p>
+            <table class="compare-table" aria-labelledby="block-history">
+              <thead><tr><th scope="col">Replacement and part age</th><th scope="col">Cost paid</th><th scope="col">Time to next booking</th></tr></thead>
+              <tbody id="timeline-block-history"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
       <section class="card" aria-labelledby="compare-heading">
         <h2 id="compare-heading">Cost per operating hour</h2>
         <div class="comparison">
@@ -498,4 +555,128 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
   byId('inputs').addEventListener('reset', queueUpdate);
   byId('breakdown-units').addEventListener('input', queueUpdate);
   update();
+</script>
+<script>
+  {
+    const plannedInterval = 5;
+    const firstLifetime = 3;
+    const laterLifetime = 8;
+    const endHour = firstLifetime + plannedInterval;
+    const axisEnd = endHour + plannedInterval + 1;
+    const play = byId('timeline-play');
+    const step = byId('timeline-step');
+    const chart = byId('timeline-plot');
+    let hour = 0;
+    let timer;
+    let lastEventHour = -1;
+
+    function replacementHistory(resetOnFailure) {
+      const events = [];
+      let installed = 0;
+      let booking = plannedInterval;
+      let lifetime = firstLifetime;
+      while (Math.min(installed + lifetime, booking) <= endHour) {
+        const failure = installed + lifetime <= booking;
+        const time = failure ? installed + lifetime : booking;
+        const nextBooking = !failure || resetOnFailure ? time + plannedInterval : booking;
+        events.push({ time, failure, age: time - installed, booking, nextBooking });
+        installed = time;
+        lifetime = laterLifetime;
+        booking = nextBooking;
+      }
+      return events;
+    }
+
+    const lanes = [
+      { id: 'age', y: 18, events: replacementHistory(true) },
+      { id: 'block', y: 54, events: replacementHistory(false) }
+    ];
+    const eventHours = [...new Set(lanes.flatMap(lane => lane.events.map(event => event.time)))].sort((a, b) => a - b);
+    const x = time => (2 + 95 * time / axisEnd) + '%';
+
+    function drawTimeline() {
+      const ticks = [0, firstLifetime, plannedInterval, endHour, 2 * plannedInterval, endHour + plannedInterval];
+      const marks = ticks.map(time => '<line x1="' + x(time) + '" x2="' + x(time) + '" y1="7" y2="73" stroke="var(--line)" />' +
+        '<text x="' + x(time) + '" y="89" text-anchor="middle">' + time + '</text>');
+      const cursor = '<line x1="' + x(hour) + '" x2="' + x(hour) + '" y1="3" y2="70" stroke="var(--muted)" stroke-dasharray="3 3" />';
+      const tracks = lanes.map(({ id, y, events }) => {
+        const seen = events.filter(event => event.time <= hour);
+        const next = seen.at(-1)?.nextBooking ?? plannedInterval;
+        show('timeline-' + id + '-booking', 'Next booking at hour ' + next + ' · ' + ageText(next - hour) + ' away');
+        const line = '<line x1="' + x(0) + '" x2="' + x(axisEnd) + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)" stroke-width="2" />' +
+          '<line x1="' + x(0) + '" x2="' + x(hour) + '" y1="' + y + '" y2="' + y + '" stroke="var(--' + (id === 'age' ? 'blue' : 'orange') + ')" stroke-width="3" />';
+        const bookingMark = '<circle cx="' + x(next) + '" cy="' + y + '" r="5" fill="white" stroke="var(--ink)" stroke-width="2" />';
+        const eventMarks = seen.map(event => {
+          if (!event.failure) return '<circle cx="' + x(event.time) + '" cy="' + y + '" r="5" fill="var(--orange)" />';
+          const change = '<text x="' + x(event.time) + '" y="' + (y + 6) + '" text-anchor="middle" style="fill:#a43740;font-size:22px;font-weight:700;paint-order:stroke;stroke:white;stroke-width:2">×</text>';
+          const cancelled = event.booking === event.nextBooking ? '' :
+            '<text x="' + x(event.booking) + '" y="' + (y + 5) + '" text-anchor="middle" style="fill:var(--muted);font-size:17px;paint-order:stroke;stroke:white;stroke-width:2">⊘</text>';
+          return change + cancelled;
+        });
+        return line + bookingMark + eventMarks.join('');
+      });
+      chart.innerHTML = marks.join('') + cursor + tracks.join('');
+    }
+
+    function updateHistories() {
+      for (const { id, events } of lanes) {
+        const rows = events.filter(event => event.time <= hour).map(({ time, failure, age, nextBooking }) =>
+          '<tr><th scope="row">' + (failure ? 'Failure' : 'Scheduled') + ' · ' + ageText(age) +
+          '<br><span class="small">At hour ' + time + '</span></th><td>' + money(read(failure ? 'failed' : 'planned')) +
+          '</td><td>' + ageText(nextBooking - time) + '</td></tr>');
+        byId('timeline-' + id + '-history').innerHTML = rows.join('') + (rows.length ? '' : '<tr><td colspan="3">No replacements yet</td></tr>');
+      }
+    }
+
+    function showTime(nextHour) {
+      hour = nextHour;
+      show('timeline-time', number(hour, 1));
+      drawTimeline();
+      step.disabled = hour >= endHour;
+      const latest = eventHours.findLast(time => time <= hour) ?? 0;
+      if (latest === lastEventHour) return;
+      lastEventHour = latest;
+      updateHistories();
+      if (latest === 0) {
+        show('timeline-event', 'Both policies start with a booking at hour 5.');
+      } else if (latest === firstLifetime) {
+        show('timeline-event', 'Both replace the failed part at hour 3. Age moves its booking to hour 8. Block keeps hour 5.');
+      } else {
+        const lane = lanes.find(({ events }) => events.some(event => event.time === latest));
+        const event = lane.events.find(change => change.time === latest);
+        show('timeline-event', 'At hour ' + latest + ', ' + lane.id + ' makes a scheduled change and removes a ' + event.age + '-hour-old part.');
+      }
+    }
+
+    function pause() {
+      clearInterval(timer);
+      timer = undefined;
+      play.textContent = hour >= endHour ? 'Replay' : 'Play';
+    }
+
+    play.addEventListener('click', () => {
+      if (timer !== undefined) {
+        pause();
+        return;
+      }
+      if (hour >= endHour) showTime(0);
+      play.textContent = 'Pause';
+      timer = setInterval(() => {
+        showTime(Math.min(endHour, Math.round(hour * 10 + 1) / 10));
+        if (hour >= endHour) pause();
+      }, 110);
+    });
+    step.addEventListener('click', () => {
+      showTime(eventHours.find(time => time > hour) ?? endHour);
+      pause();
+    });
+    byId('timeline-restart').addEventListener('click', () => {
+      showTime(0);
+      pause();
+    });
+    byId('planned').addEventListener('input', updateHistories);
+    byId('failed').addEventListener('input', updateHistories);
+    byId('inputs').addEventListener('reset', () => requestAnimationFrame(updateHistories));
+    showTime(0);
+  }
 </script>
