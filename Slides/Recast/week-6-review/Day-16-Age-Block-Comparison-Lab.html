@@ -214,7 +214,7 @@
           </div>
           <div class="part-metric">
             <h3>Conditional reliability</h3>
-            <svg id="live-conditional" viewBox="0 0 222 104" role="img" aria-label="Conditional reliability from each part’s current age, with a marker one hour ahead"></svg>
+            <svg id="live-conditional" viewBox="0 0 222 104" role="img" aria-label="Conditional reliability versus hours ahead, with a marker at one hour"></svg>
             <p class="part-metric-values"><span class="age">Age at +1 h <strong id="live-conditional-age"></strong></span><span class="block">Block at +1 h <strong id="live-conditional-block"></strong></span></p>
           </div>
           <div class="part-metric">
@@ -228,7 +228,7 @@
           <span class="age"><i aria-hidden="true"></i>Age <strong id="live-part-age-age"></strong></span>
           <span class="block"><i aria-hidden="true"></i>Block <strong id="live-part-age-block"></strong></span>
         </p>
-        <p class="small">If the part has survived to age <i>a</i>, its chance of surviving to age <i>s</i> is <strong><i>R</i>(<i>s</i> | <i>a</i>) = <i>R</i>(<i>s</i>) / <i>R</i>(<i>a</i>)</strong> for <i>s</i> ≥ <i>a</i>. Each curve starts at 100% at <i>s</i> = <i>a</i>. The open dots show <i>s</i> = <i>a</i> + 1 h.</p>
+        <p class="small">For a part currently aged <i>a</i>, the chance of surviving <i>u</i> more hours is <strong><i>R</i>(<i>a</i> + <i>u</i>) / <i>R</i>(<i>a</i>)</strong>. Both curves start at 100% at zero hours ahead. The open dots show one hour ahead.</p>
         <p class="small">Mean remaining useful life (RUL) is the expected time until the installed part fails if it stays in service.</p>
         <p class="small" id="live-metrics-note" hidden>All failure probability is at the marked age, where there is no finite hazard rate.</p>
         <div class="timeline-controls">
@@ -931,9 +931,9 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       pause();
     }
 
-    function renderPartPlot(id, { max, percentage = false, axis = 'Part age (h)', end = partAgeEnd, curves, markers, atoms = [] }) {
+    function renderPartPlot(id, { max, percentage = false, axis = 'Part age (h)', curves, markers, atoms = [] }) {
       const left = 37, right = 208, top = 9, bottom = 70;
-      const x = value => left + (right - left) * value / end;
+      const x = value => left + (right - left) * value / partAgeEnd;
       const y = value => bottom - (bottom - top) * Math.max(0, Math.min(1, value / max));
       const vertical = (at, color, dash = '') => '<line x1="' + x(at) + '" x2="' + x(at) + '" y1="' + top +
         '" y2="' + bottom + '" stroke="' + color + '" stroke-width="2"' + dash;
@@ -942,7 +942,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       const failureAges = atoms.map(age => vertical(age, 'var(--purple)', ' stroke-dasharray="2 2"') +
         ' class="failure-age"><title>All failure probability at ' + ageText(age) + '</title></line>');
       const guides = markers.map(({ policy, age, at, value, reading, color, dash, open = false }) =>
-        '<g data-policy="' + policy + '" data-part-age="' + age + '" data-marker-age="' + at + '"><title>' + reading + '</title>' +
+        '<g data-policy="' + policy + '" data-part-age="' + age + '"><title>' + reading + '</title>' +
         (open ? '' : vertical(at, color, dash) + '/>') +
         '<circle cx="' + x(at) + '" cy="' + y(value) + '" r="' + (policy === 'age' ? 4 : 2.6) +
         '" fill="' + (open ? 'white' : color) + '" stroke="' + (open ? color : 'white') + '" stroke-width="1.3"/></g>');
@@ -951,7 +951,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         '" stroke="var(--muted)" fill="none"/>';
       const labels = '<text x="33" y="13" text-anchor="end">' + (percentage ? '100%' : number(max, 2)) + '</text>' +
         '<text x="33" y="74" text-anchor="end">0</text><text x="37" y="84" text-anchor="middle">0</text>' +
-        '<text x="208" y="84" text-anchor="end">' + number(end, 1) + '</text>' +
+        '<text x="208" y="84" text-anchor="end">' + number(partAgeEnd, 1) + '</text>' +
         '<text x="123" y="100" text-anchor="middle">' + axis + '</text>';
       byId('live-' + id).innerHTML = axes + lines.join('') + failureAges.join('') + guides.join('') + labels;
     }
@@ -988,26 +988,22 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         renderPartPlot(id, { max, curves, markers, atoms });
       }
       const ahead = 1;
-      const end = Math.max(partAgeEnd, interval + ahead);
       const curves = parts.map(({ age, life, color, dash }) => {
-        const target = age + ahead;
-        const survivalTo = targetAge => life.conditionalSurvival(age, targetAge - age);
+        const survivalAhead = hours => life.conditionalSurvival(age, hours);
+        const remaining = life.mean - age;
         const points = life.hazard
-          ? [...sample(age, target, 33, survivalTo), ...sample(target, end, 65, survivalTo).slice(1)]
-          : [[age, 1], [life.mean, 1], [life.mean, 0], [end, 0]];
+          ? [...sample(0, ahead, 33, survivalAhead), ...sample(ahead, partAgeEnd, 65, survivalAhead).slice(1)]
+          : [[0, 1], [remaining, 1], [remaining, 0], [partAgeEnd, 0]];
         return { points, color, dash };
       });
-      const markers = parts.flatMap(({ id: policy, label, age, life, color, dash }) => {
+      const markers = parts.map(({ id: policy, label, age, life, color }) => {
         const value = life.conditionalSurvival(age, ahead);
         const reading = percent(value);
         show('live-conditional-' + policy, reading);
-        return [
-          { policy, age, at: age, value: 1, color, dash, reading: label + ' at current age ' + ageText(age) + ' · 100%' },
-          { policy, age, at: age + ahead, value, color, open: true,
-            reading: label + ' at target age ' + ageText(age + ahead) + ' · ' + reading }
-        ];
+        return { policy, age, at: ahead, value, color, open: true,
+          reading: label + ' at +1 h from current age ' + ageText(age) + ' · ' + reading };
       });
-      renderPartPlot('conditional', { max: 1, percentage: true, axis: 'Target part age s (h)', end, curves, markers });
+      renderPartPlot('conditional', { max: 1, percentage: true, axis: 'Hours ahead', curves, markers });
     }
 
     function upcomingBookings(policy, next, y) {
