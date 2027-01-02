@@ -378,7 +378,32 @@
           </section>
         </div>
       </section>
-      <section class="card" id="analytical-comparison" aria-labelledby="compare-heading">
+      <section id="analytical-comparison" aria-labelledby="weibull-heading" hidden>
+        <div class="plot-heading">
+          <h2 id="weibull-heading">Lifetime and failure behavior</h2>
+        </div>
+        <p class="small lifetime-summary">Mean time to failure <strong id="weibull-mean"></strong> · Reliability at the selected age <strong id="weibull-reliability"></strong> · Hazard at the selected age <strong id="weibull-hazard"></strong></p>
+        <p class="small" id="weibull-note"></p>
+        <div class="plot-grid lifetime-grid">
+          <div class="card chart" id="density-panel">
+            <h3>Lifetime density</h3>
+            <svg id="density-plot" role="img" aria-label="Weibull probability density of a new part’s lifetime"></svg>
+          </div>
+          <div class="card chart">
+            <h3>Reliability of a new part</h3>
+            <svg id="reliability-plot" role="img" aria-label="Probability that a new part survives to each age"></svg>
+          </div>
+          <div class="card chart" id="hazard-panel">
+            <h3>Hazard of a surviving part</h3>
+            <svg id="hazard-plot" role="img" aria-label="Instantaneous failure rate among parts still running at each age"></svg>
+            <p id="hazard-fixed-note" class="small" hidden></p>
+          </div>
+        </div>
+        <div class="notes">
+          <p class="small"><strong>Try it.</strong> Set γ to zero and move β below, to, and above 1. Compare the hazard and failure-cost curves. Does your choice at the same interval agree with your choice after optimizing each policy?</p>
+        </div>
+      </section>
+      <section class="card" id="cost-comparison" aria-labelledby="compare-heading">
         <h2 id="compare-heading">Cost per operating hour</h2>
         <div class="comparison">
           <div>
@@ -478,36 +503,12 @@
           </div>
         </div>
       </section>
-      <section aria-labelledby="weibull-heading">
-        <div class="plot-heading">
-        <h2 id="weibull-heading">Lifetime and failure behavior</h2>
-        </div>
-        <p class="small lifetime-summary">Mean time to failure <strong id="weibull-mean"></strong> · Reliability at the selected age <strong id="weibull-reliability"></strong> · Hazard at the selected age <strong id="weibull-hazard"></strong></p>
-        <p class="small" id="weibull-note"></p>
-        <div class="plot-grid lifetime-grid">
-          <div class="card chart" id="density-panel">
-            <h3>Lifetime density</h3>
-            <svg id="density-plot" role="img" aria-label="Weibull probability density of a new part’s lifetime"></svg>
-          </div>
-          <div class="card chart">
-            <h3>Reliability of a new part</h3>
-            <svg id="reliability-plot" role="img" aria-label="Probability that a new part survives to each age"></svg>
-          </div>
-          <div class="card chart" id="hazard-panel">
-            <h3>Hazard of a surviving part</h3>
-            <svg id="hazard-plot" role="img" aria-label="Instantaneous failure rate among parts still running at each age"></svg>
-          </div>
-        </div>
-        <div class="notes">
-          <p class="small"><strong>Try it.</strong> Set γ to zero and move β below, to, and above 1. Compare the hazard and failure-cost curves. Does your choice at the same interval agree with your choice after optimizing each policy?</p>
-        </div>
-      </section>
       </div>
     </div>
   </div>
 </main>
 <script>
-// Point-mass lifetimes and the event rules shared by the Week 6 labs.
+// Lifetime models and event rules shared by the Week 6 labs.
 function fixedLife(lifetime) {
   return {
     mean: lifetime,
@@ -525,6 +526,43 @@ function fixedFailuresBefore(time, lifetime) {
 function weibullLifetimeAt({ beta, eta, gamma }, uniform) {
   return gamma + eta * (-Math.log1p(-uniform)) ** (1 / beta);
 }
+
+const integratedShapes = new Map();
+function integratedWeibull(beta) {
+  if (integratedShapes.has(beta)) return integratedShapes.get(beta);
+  // Use u = gamma + eta*s². The dimensionless integral depends only on beta.
+  const limit = 36 ** (1 / (2 * beta));
+  const intervals = Math.max(256, Math.ceil(limit / .018));
+  const step = limit / intervals;
+  const cumulative = new Float64Array(intervals + 1);
+  const integrand = s => 2 * s * Math.exp(-(s ** (2 * beta)));
+  const slice = (a, b) => (b - a) * (integrand(a) + 4 * integrand((a + b) / 2) + integrand(b)) / 6;
+  for (let i = 1; i <= intervals; i++) {
+    cumulative[i] = cumulative[i - 1] + slice((i - 1) * step, i * step);
+  }
+  const integral = s => {
+    if (s >= limit) return cumulative[intervals];
+    const index = Math.min(intervals - 1, Math.floor(s / step));
+    return cumulative[index] + slice(index * step, s);
+  };
+  integratedShapes.set(beta, integral);
+  return integral;
+}
+
+function weibullLifetimeModel(beta, eta, gamma) {
+  const power = age => (Math.max(age - gamma, 0) / eta) ** beta;
+  const survival = age => Math.exp(-power(age));
+  const failure = age => -Math.expm1(-power(age));
+  const hazard = age => age < gamma ? 0 : (beta / eta) * ((age - gamma) / eta) ** (beta - 1);
+  const integral = integratedWeibull(beta);
+  function duration(age) {
+    if (age <= gamma) return age;
+    return gamma + eta * integral(Math.sqrt((age - gamma) / eta));
+  }
+  return { survival, failure, hazard, duration, mean: duration(Infinity) };
+}
+
+if (typeof module !== "undefined") module.exports = { weibullLifetimeModel, weibullLifetimeAt, newLifetimeDraws };
 
 function newLifetimeDraws(settings, uniform = Math.random) {
   const values = [];
@@ -560,47 +598,12 @@ const show = (id, text) => { byId(id).textContent = text; };
 const number = (x, places = 3) => Number(x.toFixed(places)).toString();
 const money = x => '$' + x.toFixed(2);
 const rate = x => money(x) + '/h';
+const weibull = weibullLifetimeModel;
 const ageText = x => (x >= 10000 ? x.toExponential(3) : number(x)) + ' h';
 const sample = (from, to, count, fn) => Array.from({ length: count }, (_, i) => {
   const age = from + (to - from) * i / (count - 1);
   return [age, fn(age)];
 });
-
-const integratedShapes = new Map();
-function integratedWeibull(beta) {
-  if (integratedShapes.has(beta)) return integratedShapes.get(beta);
-  // Use u = gamma + eta*s². The dimensionless integral depends only on beta.
-  const limit = 36 ** (1 / (2 * beta));
-  const intervals = Math.max(256, Math.ceil(limit / .018));
-  const step = limit / intervals;
-  const cumulative = new Float64Array(intervals + 1);
-  const integrand = s => 2 * s * Math.exp(-(s ** (2 * beta)));
-  const slice = (a, b) => (b - a) * (integrand(a) + 4 * integrand((a + b) / 2) + integrand(b)) / 6;
-  for (let i = 1; i <= intervals; i++) {
-    cumulative[i] = cumulative[i - 1] + slice((i - 1) * step, i * step);
-  }
-  const integral = s => {
-    if (s >= limit) return cumulative[intervals];
-    const index = Math.min(intervals - 1, Math.floor(s / step));
-    return cumulative[index] + slice(index * step, s);
-  };
-  integratedShapes.set(beta, integral);
-  return integral;
-}
-
-function weibull(beta, eta, gamma) {
-  const power = age => (Math.max(age - gamma, 0) / eta) ** beta;
-  const survival = age => Math.exp(-power(age));
-  const failure = age => -Math.expm1(-power(age));
-  const hazard = age => age < gamma ? 0 : (beta / eta) * ((age - gamma) / eta) ** (beta - 1);
-  const integral = integratedWeibull(beta);
-  function duration(age) {
-    if (age <= gamma) return age;
-    return gamma + eta * integral(Math.sqrt((age - gamma) / eta));
-  }
-  return { survival, failure, hazard, duration, mean: duration(Infinity) };
-}
-
 
 function agePolicyModel({ beta, eta, gamma, planned, failed }) {
   const life = weibull(beta, eta, gamma);
@@ -646,6 +649,93 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       '<text x="' + x(best.age) + '" y="' + y(best.cost) + '" text-anchor="middle" dominant-baseline="central" style="fill:var(--' + (best.color ?? 'blue') + ');font-size:' + (best.size ?? 19) + 'px;paint-order:stroke;stroke:#fff;stroke-width:1.4">' + (best.glyph ?? '★') + '</text>'
     ).join('');
   return { left, right, top, bottom, x, y };
+}
+</script>
+<script>
+/* Hazard plots for the Week 6 inspection and replacement labs. */
+function plotHazardRate(svg, {
+  end, unit, rate, horizontal = "Age (" + unit + ")", location = 0,
+  upper = Infinity, singularAtStart = false, pointMass
+}) {
+  if (!Number.isFinite(end) || end <= 0) {
+    svg.replaceChildren();
+    return;
+  }
+  const left = 57, right = 397, top = 19, bottom = 124;
+  const x = value => left + (right - left) * value / end;
+  const number = value => Number(value.toPrecision(3)).toString();
+  const purple = "var(--purple,#634193)";
+  const line = (x1, y1, x2, y2, color, dash = "") =>
+    '<line x1="' + x1 + '" x2="' + x2 + '" y1="' + y1 + '" y2="' + y2 +
+    '" stroke="' + color + '" stroke-dasharray="' + dash + '"/>';
+  const text = (cx, cy, value, anchor = "middle") =>
+    '<text x="' + cx + '" y="' + cy + '" text-anchor="' + anchor +
+    '" style="font-size:14px;fill:#20344b">' + value + '</text>';
+
+  const curves = [];
+  const boundary = pointMass ?? (upper <= end ? upper : singularAtStart && location <= end ? location : null);
+  if (pointMass != null) {
+    curves.push([[0, 0], [Math.min(pointMass, end), 0]]);
+  } else {
+    if (location > 0) curves.push([[0, 0], [Math.min(location, end), 0]]);
+    const stop = Math.min(upper, end);
+    const offset = (stop - location) * .0125;
+    const from = location + (singularAtStart ? offset : 0);
+    const to = stop - (upper <= end ? offset : 0);
+    if (to >= from && stop > location) {
+      curves.push(Array.from({ length: 121 }, (_, i) => {
+        const t = from + (to - from) * i / 120;
+        return [t, rate(t)];
+      }).filter(([, value]) => Number.isFinite(value)));
+    }
+  }
+
+  const max = Math.max(.0001, ...curves.flatMap(curve => curve.map(([, value]) => value))) * 1.08;
+  const y = value => bottom - (bottom - top) * value / max;
+  const yValues = pointMass == null ? [0, max / 2, max] : [0];
+  let markup = text(left, 14, "per " + unit, "start");
+  for (const value of yValues) {
+    markup += line(left, y(value), right, y(value), "#dce5f0");
+    markup += text(left - 6, y(value) + 4, number(value), "end");
+  }
+  for (let i = 0; i <= 4; i++) {
+    const value = i * end / 4;
+    markup += text(x(value), 144, number(value));
+  }
+  markup += line(left, top, left, bottom, "#526783") + line(left, bottom, right, bottom, "#526783");
+  markup += text((left + right) / 2, 166, horizontal);
+  if (boundary !== null && boundary >= 0 && boundary <= end) {
+    markup += line(x(boundary), top, x(boundary), bottom, purple, "4 3");
+  }
+  for (const curve of curves) {
+    const points = curve.map(([age, value]) => x(age) + "," + y(value)).join(" ");
+    markup += '<polyline fill="none" stroke="' + purple + '" stroke-width="2.3" points="' + points + '"/>';
+  }
+  svg.setAttribute("viewBox", "0 0 420 175");
+  svg.innerHTML = markup;
+}
+
+function plotReplacementLifetimeHazard(svg, note, { bounded, point, shape, scale }) {
+  if (point != null && !(point > 0)) {
+    svg.replaceChildren();
+    note.textContent = "Enter a positive common lifetime.";
+  } else if (point != null) {
+    plotHazardRate(svg, { end: 1.2 * point, unit: "hour", horizontal: "Part age (h)", pointMass: point });
+    note.textContent = "Zero hazard before " + point + " h. The dashed line marks all failure probability at that age.";
+  } else if (bounded) {
+    const upper = Math.sqrt(6);
+    plotHazardRate(svg, { end: 1.15 * upper, unit: "hour", horizontal: "Part age (h)", upper,
+      rate: age => 2 * age / (6 - age * age) });
+    note.textContent = "Hazard rises without bound as age approaches √6 h. At that age the model has no survivors.";
+  } else if (shape > 0 && scale > 0) {
+    plotHazardRate(svg, { end: 2 * scale, unit: "hour", horizontal: "Part age (h)", singularAtStart: shape < 1,
+      rate: age => (shape / scale) * (age / scale) ** (shape - 1) });
+    note.textContent = shape < 1 ? "Hazard decreases from an unbounded value just above age zero."
+      : shape === 1 ? "Hazard is constant with age." : "Hazard increases with age.";
+  } else {
+    svg.replaceChildren();
+    note.textContent = "Enter a positive Weibull shape and scale.";
+  }
 }
 </script>
 <script>
@@ -843,8 +933,10 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     showPolicyInputs();
     show('plot-window', age > end ? 'The selected interval is beyond the plot range. Choose a wider range to see it.' : '');
     comparePolicies(settings, life, age, .25, end);
-    byId('density-panel').hidden = byId('hazard-panel').hidden = Boolean(settings.point);
+    byId('density-panel').hidden = Boolean(settings.point);
+    byId('hazard-fixed-note').hidden = !settings.point;
     if (settings.point) {
+      plotReplacementLifetimeHazard(byId('hazard-plot'), byId('hazard-fixed-note'), {point: settings.point});
       const points = [[0, 1], [Math.min(end, settings.point), 1]];
       if (settings.point <= end) points.push([settings.point, 0], [end, 0]);
       plot('reliability-plot', { end, max: 1, percent: true, probe: age, label: 'Reliability',
@@ -1251,13 +1343,16 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     configureRun();
     new ResizeObserver(drawTimeline).observe(chart);
 
+    const lifetimeSection = byId('analytical-comparison');
     const analyticalDetails = byId('analytical-details');
     function showComparisonView() {
       const target = byId(window.location.hash.slice(1));
-      const analytical = target === byId('analytical-comparison') || Boolean(target?.closest('#analytical-details'));
+      const analytical = target === lifetimeSection || target === byId('cost-comparison') ||
+        Boolean(target?.closest('#analytical-details'));
       const viewChanged = analytical === analyticalDetails.hidden;
       byId('replacement-timeline').hidden = analytical;
       byId('batch-simulation').hidden = analytical;
+      lifetimeSection.hidden = !analytical;
       analyticalDetails.hidden = !analytical;
       if (analytical) pause();
       if (viewChanged && target) target.scrollIntoView();
