@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Compare age and block replacement | MIE1721H</title>
 <style>
-  :root{color-scheme:light;--ink:#20344b;--blue:#2050a0;--orange:#a55615;--green:#14715e;--purple:#704b91;--line:#c6d6e9;--muted:#526783}
+  :root{color-scheme:light;--ink:#20344b;--blue:#2050a0;--orange:#a55615;--failure:#a43740;--green:#14715e;--purple:#704b91;--line:#c6d6e9;--muted:#526783}
   *{box-sizing:border-box}
   body{margin:0;background:#eef2f7;color:var(--ink);font:1rem/1.45 system-ui,sans-serif}
   main{max-width:106rem;margin:auto;padding:clamp(.85rem,2vw,2rem)}
@@ -68,7 +68,7 @@
   .part-metric-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem;margin:0;font-size:.78rem;font-variant-numeric:tabular-nums}
   .part-metric-values strong{display:block;overflow-wrap:anywhere}
   .policy-line{display:inline-block;width:1.2em;border-top:2px solid;vertical-align:.25em;margin-right:.25em}
-  .block .policy-line{border-top-style:dashed}
+  .policy-line.dashed{border-top-style:dashed}
   .part-life-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;margin:0 0 .2rem;font-size:.78rem}
   .part-life-values dd{margin:0;font-variant-numeric:tabular-nums}
   .part-life-values small{display:block;color:var(--muted)}
@@ -94,7 +94,7 @@
   #timeline-plot{grid-area:2/2}
   .timeline-lanes{grid-area:2/1;display:grid;grid-template-rows:repeat(2,36px);align-items:center;font-weight:700}
   .timeline-key{margin:.15rem 0 .7rem}
-  .timeline-failure{color:#a43740}
+  .timeline-failure{color:var(--failure)}
   .timeline-scheduled{color:var(--orange)}
   .timeline-booking-key{display:inline-block;height:.9em;border-left:2px solid var(--muted);vertical-align:-.1em;margin-right:.24em}
   .timeline-booking-key.projected{border-left-style:dashed}
@@ -154,6 +154,12 @@
     <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=5">Animation instructions</a>
     <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=29">Related lecture slide</a>
   </nav>
+  <template id="replacement-timeline-key">
+    <span><i class="policy-line age" aria-hidden="true"></i>Age policy</span>
+    <span><i class="policy-line block" aria-hidden="true"></i>Block policy</span>
+    <span><b class="timeline-failure" aria-hidden="true">×</b> Failure change</span>
+    <span><b class="timeline-scheduled" aria-hidden="true">●</b> Scheduled change</span>
+  </template>
   <div class="layout">
     <form id="inputs" class="card">
       <fieldset>
@@ -220,7 +226,7 @@
             <svg id="live-running-age" viewBox="0 0 222 104" role="img" aria-label="History of the running part’s age versus elapsed simulation time for each policy"></svg>
             <p class="part-metric-values">
               <span class="age"><i class="policy-line" aria-hidden="true"></i>Age <strong id="live-part-age-age"></strong></span>
-              <span class="block"><i class="policy-line" aria-hidden="true"></i>Block <strong id="live-part-age-block"></strong></span>
+              <span class="block"><i class="policy-line dashed" aria-hidden="true"></i>Block <strong id="live-part-age-block"></strong></span>
             </p>
           </div>
           <div class="part-metric">
@@ -255,9 +261,7 @@
           <div class="timeline-lanes" aria-hidden="true"><span class="age">Age</span><span class="block">Block</span></div>
           <svg id="timeline-plot" height="96" role="img" aria-label="Age and block timelines with completed, upcoming and cancelled bookings"></svg>
         </div>
-        <p class="key timeline-key">
-          <span><b class="timeline-failure" aria-hidden="true">×</b> Failure change</span>
-          <span><b class="timeline-scheduled" aria-hidden="true">●</b> Scheduled change</span>
+        <p class="key timeline-key" data-replacement-key>
           <span><b aria-hidden="true">○</b> Next booking</span>
           <span><i class="timeline-booking-key" aria-hidden="true"></i>Later calendar booking</span>
           <span><i class="timeline-booking-key projected" aria-hidden="true"></i>Later age booking if no more failures</span>
@@ -327,13 +331,13 @@
               <div class="timeline-controls">
                 <button type="button" id="batch-history-play">Play histories</button>
                 <button type="button" id="batch-history-reset">Reset clock</button>
-                <p class="key"><span class="timeline-failure">× Failure</span><span class="timeline-scheduled">● Scheduled change</span></p>
               </div>
               <div class="batch-clock">
                 <label for="batch-history-clock">Elapsed time across the displayed runs</label>
                 <input id="batch-history-clock" type="range" min="0" max="1" step="any" value="0">
                 <output id="batch-history-time" for="batch-history-clock"></output>
               </div>
+              <p class="key timeline-key" data-replacement-key></p>
               <div id="batch-sample-grid" class="batch-sample-grid"></div>
               <div class="batch-pager">
                 <button type="button" id="batch-page-prev">Previous runs</button>
@@ -838,6 +842,10 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     const play = byId('timeline-play');
     const scrub = byId('timeline-scrub');
     const chart = byId('timeline-plot');
+    const legend = byId('replacement-timeline-key');
+    for (const key of document.querySelectorAll('[data-replacement-key]')) {
+      key.prepend(legend.content.cloneNode(true));
+    }
     const chartStyle = getComputedStyle(chart);
     const plotStart = parseFloat(chartStyle.getPropertyValue('--plot-start'));
     const plotEnd = 100 - parseFloat(chartStyle.getPropertyValue('--plot-end'));
@@ -1078,7 +1086,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
             hourLabel(booking) + '</title></text>').join('');
         const eventMarks = seen.map(({ failure, time }) => {
           if (!failure) return '<circle cx="' + x(time) + '" cy="' + y + '" r="5" fill="var(--orange)" />';
-          return '<text x="' + x(time) + '" y="' + (y + 6) + '" text-anchor="middle" style="fill:#a43740;font-size:22px;font-weight:700;paint-order:stroke;stroke:white;stroke-width:2">×</text>';
+          return '<text x="' + x(time) + '" y="' + (y + 6) + '" text-anchor="middle" style="fill:var(--failure);font-size:22px;font-weight:700;paint-order:stroke;stroke:white;stroke-width:2">×</text>';
         });
         return '<g data-policy="' + id + '">' + line + cancelledMarks + eventMarks.join('') + upcomingBookings(id, next, y) + '</g>';
       });
@@ -1340,7 +1348,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         return '<text x="2" y="' + (y + 4) + '" style="font-size:11px;fill:var(--' + policy.color + ')">' + policy.name +
           '</text><path d="' + line + '" stroke="var(--line)" stroke-width="2"/><g clip-path="url(#batch-history-' +
           trial + ')"><path d="' + line + '" stroke="var(--' + policy.color + ')" stroke-width="2"/><path d="' +
-          crosses + '" fill="none" stroke="#a43740" stroke-width="1.3"/>' + scheduled + '</g>';
+          crosses + '" fill="none" stroke="var(--failure)" stroke-width="1.3"/>' + scheduled + '</g>';
       }).join('');
       const outcomes = histories.map(({ policy, time, failures, scheduled }) =>
         '<div><p><strong class="' + policy.key + '">' + policy.name + ' ' + rate(summaries[policy.key].rates[index][trial]) +
