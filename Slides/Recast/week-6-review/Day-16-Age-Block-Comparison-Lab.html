@@ -58,14 +58,12 @@
   .timeline-controls label{justify-content:flex-start}
   #replacement-timeline{container-type:inline-size}
   .part-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
-  @container (min-width:58rem){
-    .part-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
-  }
   @container (max-width:34rem){
     .part-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
   }
   .part-metric{min-width:0;background:#f7f9fc;border:1px solid var(--line);border-radius:.4rem;padding:.35rem .45rem}
   .part-metric h3{font-size:.86rem;color:#183c71;margin:0}
+  .part-metric svg{max-height:9rem}
   .part-metric svg text{font-size:11px}
   .part-metric-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem;margin:0;font-size:.78rem;font-variant-numeric:tabular-nums}
   .part-metric-values strong{display:block;overflow-wrap:anywhere}
@@ -213,16 +211,6 @@
             <h3>Hazard rate (per h)</h3>
             <svg id="live-hazard" viewBox="0 0 222 104" role="img" aria-label="Hazard by part age with the current age under each policy"></svg>
             <p class="part-metric-values"><span class="age">Age <strong id="live-hazard-age"></strong></span><span class="block">Block <strong id="live-hazard-block"></strong></span></p>
-          </div>
-          <div class="part-metric">
-            <h3>Reliability from new</h3>
-            <svg id="live-reliability" viewBox="0 0 222 104" role="img" aria-label="Reliability by part age with the current age under each policy"></svg>
-            <p class="part-metric-values"><span class="age">Age <strong id="live-reliability-age"></strong></span><span class="block">Block <strong id="live-reliability-block"></strong></span></p>
-          </div>
-          <div class="part-metric">
-            <h3>Time-to-failure distribution</h3>
-            <svg id="live-lifetime" viewBox="0 0 222 104" role="img" aria-label="Time-to-failure distribution from installation with the current age under each policy"></svg>
-            <p class="part-metric-values"><span class="age">Age MTTF <strong id="live-lifetime-age"></strong></span><span class="block">Block MTTF <strong id="live-lifetime-block"></strong></span></p>
           </div>
           <div class="part-metric">
             <h3>Conditional reliability</h3>
@@ -846,8 +834,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       { id: 'block', label: 'Block', y: 54, events: [] }
     ];
     let interval, endHour, ticks, eventHours;
-    let firstPart, laterPart, partAgeEnd, hazardMax, lifetimeMax, remainingMax, location;
-    let lifetimeDensity;
+    let firstPart, laterPart, partAgeEnd, hazardMax, remainingMax, location;
     let remainingCurves;
     let hour = 0;
     let timer;
@@ -866,7 +853,6 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         };
       }
       const life = weibull(beta, eta, gamma);
-      const density = age => life.hazard(age) * life.survival(age);
       const cumulativeHazard = age => (Math.max(age - gamma, 0) / eta) ** beta;
       const conditionalSurvival = (age, ahead) => Math.exp(cumulativeHazard(age) - cumulativeHazard(age + ahead));
       function remainingMean(age) {
@@ -883,7 +869,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         for (let i = 1; i < steps; i++) sum += (i % 2 ? 4 : 2) * integrand(i * width);
         return sum * width / 3;
       }
-      return { ...life, density, conditionalSurvival, remainingMean };
+      return { ...life, conditionalSurvival, remainingMean };
     }
 
     function configureRun() {
@@ -905,16 +891,6 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       // A decreasing Weibull hazard can diverge at γ. Use a finite chart scale and clip the curve.
       hazardMax = firstPart.hazard
         ? Math.max(.01, firstPart.hazard(partAgeEnd), firstPart.hazard(gamma + .03 * eta)) : 1;
-      if (firstPart.density) {
-        // Sample more closely near the start to resolve narrow Weibull densities.
-        lifetimeDensity = [[0, 0], [gamma, 0], ...sample(0, Math.sqrt(partAgeEnd - gamma), 121, offset =>
-          firstPart.density(gamma + offset ** 2)
-        ).map(([offset, value]) => [gamma + offset ** 2, value])];
-        const peakAge = beta < 1 ? gamma + .03 * eta : gamma + eta * ((beta - 1) / beta) ** (1 / beta);
-        lifetimeMax = 1.08 * firstPart.density(peakAge);
-      } else {
-        lifetimeMax = 1;
-      }
       remainingCurves = new Map([...new Set([firstPart, laterPart])].map(life => [
         life, life.hazard
           ? sample(0, partAgeEnd, 81, life.remainingMean)
@@ -955,7 +931,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       pause();
     }
 
-    function renderPartPlot(id, { max, percentage = false, axis = 'Part age (h)', end = partAgeEnd, unit, curves, markers, atoms = [] }) {
+    function renderPartPlot(id, { max, percentage = false, axis = 'Part age (h)', end = partAgeEnd, curves, markers, atoms = [] }) {
       const left = 37, right = 208, top = 9, bottom = 70;
       const x = value => left + (right - left) * value / end;
       const y = value => bottom - (bottom - top) * Math.max(0, Math.min(1, value / max));
@@ -976,8 +952,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       const labels = '<text x="33" y="13" text-anchor="end">' + (percentage ? '100%' : number(max, 2)) + '</text>' +
         '<text x="33" y="74" text-anchor="end">0</text><text x="37" y="84" text-anchor="middle">0</text>' +
         '<text x="208" y="84" text-anchor="end">' + number(end, 1) + '</text>' +
-        '<text x="123" y="100" text-anchor="middle">' + axis + '</text>' +
-        (unit ? '<text transform="translate(10 40) rotate(-90)" text-anchor="middle">' + unit + '</text>' : '');
+        '<text x="123" y="100" text-anchor="middle">' + axis + '</text>';
       byId('live-' + id).innerHTML = axes + lines.join('') + failureAges.join('') + guides.join('') + labels;
     }
 
@@ -997,27 +972,20 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
           format: value => Number.isFinite(value) ? number(value, 2) : 'Unbounded',
           points: life => life.hazard
             ? [[0, 0], [location, 0], ...sample(location, partAgeEnd, 81, life.hazard)] : [[0, 0], [life.mean, 0]] },
-        { id: 'reliability', max: 1, color: 'var(--green)', get: (life, age) => life.survival(age),
-          format: percent, points: life => life.hazard
-            ? sample(0, partAgeEnd, 81, life.survival) : [[0, 1], [life.mean, 1], [life.mean, 0], [partAgeEnd, 0]] },
-        { id: 'lifetime', max: lifetimeMax, color: 'var(--blue)', axis: 'Time to failure (h)',
-          unit: firstPart.density ? 'Density (per h)' : 'Probability',
-          get: (life, age) => life.density?.(age) ?? 0, format: (value, life) => ageText(life.mean),
-          readingPrefix: 'MTTF ', points: life => life.density ? lifetimeDensity : [[0, 0], [partAgeEnd, 0]] },
         { id: 'remaining', max: remainingMax, color: 'var(--muted)', get: (life, age) => life.remainingMean(age),
           format: ageText, points: life => remainingCurves.get(life) }
       ];
-      for (const { id, max, color, get, format, points, axis, unit, readingPrefix = '' } of diagnostics) {
+      for (const { id, max, color, get, format, points } of diagnostics) {
         const curves = lives.map(life => ({ points: points(life), color }));
         const markers = parts.map(({ id: policy, label, age, life, color, dash }) => {
           const value = get(life, age);
-          const reading = id === 'hazard' && !life.hazard && age >= life.mean ? 'Point mass' : format(value, life);
+          const reading = id === 'hazard' && !life.hazard && age >= life.mean ? 'Point mass' : format(value);
           show('live-' + id + '-' + policy, reading);
           return { policy, age, at: age, value, color, dash,
-            reading: label + ' at part age ' + ageText(age) + ' · ' + readingPrefix + reading };
+            reading: label + ' at part age ' + ageText(age) + ' · ' + reading };
         });
-        const atoms = id === 'hazard' || id === 'lifetime' ? lives.filter(life => !life.hazard).map(life => life.mean) : [];
-        renderPartPlot(id, { max, percentage: id === 'reliability', axis, unit, curves, markers, atoms });
+        const atoms = id === 'hazard' ? lives.filter(life => !life.hazard).map(life => life.mean) : [];
+        renderPartPlot(id, { max, curves, markers, atoms });
       }
       const ahead = 1;
       const end = Math.max(partAgeEnd, interval + ahead);
