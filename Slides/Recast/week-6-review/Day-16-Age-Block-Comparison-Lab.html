@@ -57,9 +57,9 @@
   .timeline-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .65rem;margin:.7rem 0}
   .timeline-controls label{justify-content:flex-start}
   #replacement-timeline{container-type:inline-size}
-  .part-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
-  @container (max-width:34rem){
-    .part-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
+  .part-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.45rem}
+  @container (min-width:42rem) and (max-width:57.99rem){
+    .part-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
   .part-metric{min-width:0;background:#f7f9fc;border:1px solid var(--line);border-radius:.4rem;padding:.35rem .45rem}
   .part-metric h3{font-size:.86rem;color:#183c71;margin:0}
@@ -67,10 +67,13 @@
   .part-metric svg text{font-size:11px}
   .part-metric-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem;margin:0;font-size:.78rem;font-variant-numeric:tabular-nums}
   .part-metric-values strong{display:block;overflow-wrap:anywhere}
-  .part-age-key{display:flex;flex-wrap:wrap;gap:.2rem .75rem;margin:.3rem 0;font-size:.8rem;font-variant-numeric:tabular-nums}
-  .part-age-key span{display:inline-block;min-width:8ch}
-  .part-age-key i{display:inline-block;width:1.2em;border-top:2px solid;vertical-align:.25em;margin-right:.2em}
-  .part-age-key .block i{border-top-style:dashed}
+  .policy-line{display:inline-block;width:1.2em;border-top:2px solid;vertical-align:.25em;margin-right:.25em}
+  .block .policy-line{border-top-style:dashed}
+  .part-life-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;margin:0 0 .2rem;font-size:.78rem}
+  .part-life-values dd{margin:0;font-variant-numeric:tabular-nums}
+  .part-life-values small{display:block;color:var(--muted)}
+  .part-life-note{font-size:.72rem;color:var(--muted);margin:0 0 .2rem}
+  .part-metrics+p{margin-top:.45rem}
   .timeline-setup label{display:grid;justify-content:stretch;min-width:0;margin-bottom:.55rem}
   .timeline-setup select{width:100%;min-width:0}
   .timeline-slider{display:grid;grid-template-columns:minmax(0,1fr) 8ch;align-items:center;gap:.4rem;min-height:2rem}
@@ -102,7 +105,7 @@
   .timeline-history thead{position:sticky;top:0;background:#fff}
   .batch-controls label{flex-direction:column;align-items:flex-start}
   .batch-controls input{font:inherit;width:6.5rem;font-variant-numeric:tabular-nums}
-  #batch-runs,#batch-cycles{width:6rem;font-variant-numeric:tabular-nums}
+  #batch-runs{width:6rem;font-variant-numeric:tabular-nums}
   .batch-controls button{align-self:end}
   #batch-plot{--age-prediction:#79a7e0;--block-prediction:#e8af76}
   #batch-plot{cursor:crosshair}
@@ -213,6 +216,14 @@
             <p class="part-metric-values"><span class="age">Age <strong id="live-hazard-age"></strong></span><span class="block">Block <strong id="live-hazard-block"></strong></span></p>
           </div>
           <div class="part-metric">
+            <h3>Age of the running part (h)</h3>
+            <svg id="live-running-age" viewBox="0 0 222 104" role="img" aria-label="History of the running part’s age versus elapsed simulation time for each policy"></svg>
+            <p class="part-metric-values">
+              <span class="age"><i class="policy-line" aria-hidden="true"></i>Age <strong id="live-part-age-age"></strong></span>
+              <span class="block"><i class="policy-line" aria-hidden="true"></i>Block <strong id="live-part-age-block"></strong></span>
+            </p>
+          </div>
+          <div class="part-metric">
             <h3>Conditional reliability</h3>
             <svg id="live-conditional" viewBox="0 0 222 104" role="img" aria-label="Conditional reliability versus hours ahead, with a marker at one hour"></svg>
             <p class="part-metric-values"><span class="age">Age at +1 h <strong id="live-conditional-age"></strong></span><span class="block">Block at +1 h <strong id="live-conditional-block"></strong></span></p>
@@ -220,14 +231,15 @@
           <div class="part-metric">
             <h3>Mean RUL (h)</h3>
             <svg id="live-remaining" viewBox="0 0 222 104" role="img" aria-label="Mean remaining time to failure given survival to each part age"></svg>
-            <p class="part-metric-values"><span class="age">Age <strong id="live-remaining-age"></strong></span><span class="block">Block <strong id="live-remaining-block"></strong></span></p>
+            <dl class="part-life-values">
+              <div><dt>Fresh MTTF</dt><dd><strong id="live-fresh-mttf"></strong></dd></div>
+              <div class="age"><dt>Age RUL</dt><dd><strong id="live-remaining-age"></strong><small id="live-remaining-delta-age"></small></dd></div>
+              <div class="block"><dt>Block RUL</dt><dd><strong id="live-remaining-block"></strong><small id="live-remaining-delta-block"></small></dd></div>
+            </dl>
+            <p class="part-life-note">Δ = mean RUL − fresh MTTF</p>
+            <p class="part-life-note" id="live-fresh-note" hidden>For the scripted run, the fresh reference uses the lifetime of the later parts.</p>
           </div>
         </div>
-        <p class="part-age-key">
-          <b>Current part age</b>
-          <span class="age"><i aria-hidden="true"></i>Age <strong id="live-part-age-age"></strong></span>
-          <span class="block"><i aria-hidden="true"></i>Block <strong id="live-part-age-block"></strong></span>
-        </p>
         <p class="small">For a part currently aged <i>a</i>, the chance of surviving <i>u</i> more hours is <strong><i>R</i>(<i>a</i> + <i>u</i>) / <i>R</i>(<i>a</i>)</strong>. Both curves start at 100% at zero hours ahead. The open dots show one hour ahead.</p>
         <p class="small">Mean remaining useful life (RUL) is the expected time until the installed part fails if it stays in service.</p>
         <p class="small" id="live-metrics-note" hidden>All failure probability is at the marked age, where there is no finite hazard rate.</p>
@@ -285,20 +297,20 @@
           <label><span>Longest <i>t</i><sub>p</sub> to test (h)</span><input id="batch-end" type="number" min=".25" max="24" step=".05" value="6" required></label>
           <label><span><i>t</i><sub>p</sub> step for simulation (h)</span><input id="batch-step" type="number" min=".25" max="24" step=".05" value=".25" required></label>
           <label><span>Simulations per <i>t</i><sub>p</sub></span><select id="batch-runs"><option>50</option><option selected>250</option><option>500</option><option>1000</option></select></label>
-          <label>Cycles per simulation run<select id="batch-cycles" aria-describedby="batch-cycle-help"><option>10</option><option selected>30</option><option>100</option></select></label>
+          <label>Operating hours per run<input id="batch-hours" type="number" min=".25" max="1000" step="any" value="60" required aria-describedby="batch-hours-help"></label>
           <button type="submit" id="batch-run">Run batch</button>
         </form>
-        <p class="small" id="batch-cycle-help">An age cycle ends at any replacement. A block cycle ends at the scheduled change and can include failure replacements along the way.</p>
+        <p class="small" id="batch-hours-help">Both policies run for the same operating hours. Count every replacement up to and including the stop time. Divide the total cost by the full run time.</p>
         <p class="reading small" id="batch-status" role="status"></p>
         <div id="batch-results" hidden>
           <svg id="batch-plot" role="img" aria-label="Simulated cost per operating hour by planned interval for age and block replacement"></svg>
-          <p class="key"><span class="age">━ Age</span><span class="block">━ Block</span><span>Thin lines · first 12 runs</span><span>Bold · simulated rate</span><span>Dashed · model prediction</span></p>
+          <p class="key"><span class="age">━ Age</span><span class="block">━ Block</span><span>Thin lines · first 12 runs</span><span>Bold · simulated rate</span><span>Dashed · long-run model</span></p>
           <table class="compare-table">
             <caption>Least-cost interval among the tested candidates</caption>
-            <thead><tr><th scope="col">Policy</th><th scope="col">Simulation</th><th scope="col">Model prediction</th></tr></thead>
+            <thead><tr><th scope="col">Policy</th><th scope="col">Simulation</th><th scope="col">Long-run model</th></tr></thead>
             <tbody id="batch-best"></tbody>
           </table>
-          <p class="small">The solid curves divide total cost by total operating time across runs. The dashed curves use the cost-rate models derived in the lecture.</p>
+          <p class="small">The bold curves average the simulated cost rates. The dashed curves show the lecture’s long-run rates. Short runs can end partway through a cycle and give different rates.</p>
           <section class="batch-inspector" aria-labelledby="batch-inspect-heading">
             <h3 id="batch-inspect-heading">Inspect simulated histories</h3>
             <p class="small">Click the chart to choose an interval, or drag vertically to select a cost range for the chosen policy. The controls below offer the same selection.</p>
@@ -491,8 +503,9 @@ function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, 
     const failureTime = time + lifetimeAt(failures + scheduled);
     // A booking at the same instant is counted as one scheduled change.
     const failure = failureTime < booking - 1e-10;
-    const change = failure ? failureTime : booking;
-    if (change > horizon) break;
+    const eventTime = failure ? failureTime : booking;
+    if (eventTime > horizon + 1e-10) break;
+    const change = Math.min(eventTime, horizon);
     const nextBooking = block && failure ? booking : Number((change + interval).toFixed(10));
     if (failure) failures++;
     else scheduled++;
@@ -897,6 +910,8 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
           : [[0, life.mean], [life.mean, 0]]
       ]));
       remainingMax = 1.12 * Math.max(...[...remainingCurves.values()].flat().map(([, value]) => value));
+      show('live-fresh-mttf', ageText(laterPart.mean));
+      byId('live-fresh-note').hidden = !scripted;
       scrub.max = endHour;
       const lifetimeAt = scripted ? index => index === 0 ? firstLifetime : laterLifetime
         : point ? () => point : index => {
@@ -931,9 +946,9 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       pause();
     }
 
-    function renderPartPlot(id, { max, percentage = false, axis = 'Part age (h)', curves, markers, atoms = [] }) {
+    function renderPartPlot(id, { max, end = partAgeEnd, xTicks = [0, end], percentage = false, axis = 'Part age (h)', curves, markers, atoms = [] }) {
       const left = 37, right = 208, top = 9, bottom = 70;
-      const x = value => left + (right - left) * value / partAgeEnd;
+      const x = value => left + (right - left) * value / end;
       const y = value => bottom - (bottom - top) * Math.max(0, Math.min(1, value / max));
       const vertical = (at, color, dash = '') => '<line x1="' + x(at) + '" x2="' + x(at) + '" y1="' + top +
         '" y2="' + bottom + '" stroke="' + color + '" stroke-width="2"' + dash;
@@ -941,30 +956,31 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         '" stroke-width="2" points="' + points.map(([time, value]) => x(time) + ',' + y(value)).join(' ') + '"' + dash + '/>');
       const failureAges = atoms.map(age => vertical(age, 'var(--purple)', ' stroke-dasharray="2 2"') +
         ' class="failure-age"><title>All failure probability at ' + ageText(age) + '</title></line>');
-      const guides = markers.map(({ policy, age, at, value, reading, color, dash, open = false }) =>
+      const guides = markers.map(({ policy, age, at, value, reading, color, dash, open = false, guide = !open }) =>
         '<g data-policy="' + policy + '" data-part-age="' + age + '"><title>' + reading + '</title>' +
-        (open ? '' : vertical(at, color, dash) + '/>') +
+        (guide ? vertical(at, color, dash) + '/>' : '') +
         '<circle cx="' + x(at) + '" cy="' + y(value) + '" r="' + (policy === 'age' ? 4 : 2.6) +
         '" fill="' + (open ? 'white' : color) + '" stroke="' + (open ? color : 'white') + '" stroke-width="1.3"/></g>');
       const axes = '<path d="M' + left + ' ' + top + 'H' + right + ' M' + left + ' ' + (top + bottom) / 2 + 'H' + right +
         '" stroke="var(--line)"/><path d="M' + left + ' ' + top + 'V' + bottom + 'H' + right +
         '" stroke="var(--muted)" fill="none"/>';
+      const xLabels = xTicks.map(time => '<text x="' + x(time) + '" y="84" text-anchor="middle">' + number(time, 2) + '</text>');
       const labels = '<text x="33" y="13" text-anchor="end">' + (percentage ? '100%' : number(max, 2)) + '</text>' +
-        '<text x="33" y="74" text-anchor="end">0</text><text x="37" y="84" text-anchor="middle">0</text>' +
-        '<text x="208" y="84" text-anchor="end">' + number(partAgeEnd, 1) + '</text>' +
+        '<text x="33" y="74" text-anchor="end">0</text>' + xLabels.join('') +
         '<text x="123" y="100" text-anchor="middle">' + axis + '</text>';
       byId('live-' + id).innerHTML = axes + lines.join('') + failureAges.join('') + guides.join('') + labels;
     }
 
     function drawPartMetrics() {
       const parts = lanes.map(({ id, label, events }) => {
-        const lastChange = events.findLast(event => event.time <= hour);
+        const changes = events.filter(event => event.time <= hour);
+        const lastChange = changes.at(-1);
         const age = hour - (lastChange?.time ?? 0);
         const life = lastChange ? laterPart : firstPart;
         const color = id === 'age' ? 'var(--blue)' : 'var(--orange)';
         const dash = id === 'block' ? ' stroke-dasharray="4 3"' : '';
         show('live-part-age-' + id, ageText(age));
-        return { id, label, age, life, color, dash };
+        return { id, label, age, life, color, dash, changes };
       });
       const lives = [...new Set(parts.map(part => part.life))];
       const diagnostics = [
@@ -981,12 +997,28 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
           const value = get(life, age);
           const reading = id === 'hazard' && !life.hazard && age >= life.mean ? 'Point mass' : format(value);
           show('live-' + id + '-' + policy, reading);
+          if (id === 'remaining') {
+            const delta = Number((value - laterPart.mean).toFixed(3));
+            show('live-remaining-delta-' + policy, (delta < 0 ? '−' : delta > 0 ? '+' : '') + ageText(Math.abs(delta)));
+          }
           return { policy, age, at: age, value, color, dash,
             reading: label + ' at part age ' + ageText(age) + ' · ' + reading };
         });
         const atoms = id === 'hazard' ? lives.filter(life => !life.hazard).map(life => life.mean) : [];
         renderPartPlot(id, { max, curves, markers, atoms });
       }
+      const ageCurves = parts.map(({ color, dash, changes, age }) => ({
+        color, dash,
+        points: [[0, 0], ...changes.flatMap(change => [[change.time, change.age], [change.time, 0]]), [hour, age]]
+      }));
+      const ageMarkers = parts.map(({ id: policy, label, age, color }) => ({
+        policy, age, at: hour, value: age, color, guide: false,
+        reading: label + ' · Part age ' + ageText(age) + ' at hour ' + hourLabel(hour)
+      }));
+      renderPartPlot('running-age', {
+        max: Math.min(interval, endHour), end: endHour, xTicks: ticks, axis: 'Elapsed simulation time (h)',
+        curves: ageCurves, markers: ageMarkers
+      });
       const ahead = 1;
       const curves = parts.map(({ age, life, color, dash }) => {
         const survivalAhead = hours => life.conditionalSurvival(age, hours);
@@ -1192,7 +1224,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
   }
 
   function drawBatch(model) {
-    const { times, summaries, seeds, cycles } = batch;
+    const { times, summaries, seeds, horizon } = batch;
     const runs = seeds.length;
     const curves = [];
     for (const { color, key } of policies) {
@@ -1201,8 +1233,8 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       }
     }
     const bestRows = policies.map(({ color, key, name }) => {
-      const { cost, time } = summaries[key];
-      const pooled = times.map((t, index) => [t, cost[index] / time[index]]);
+      const { cost } = summaries[key];
+      const pooled = times.map((t, index) => [t, cost[index] / (runs * horizon)]);
       const expected = times.map((t, index) => [t, model[index][key].rate]);
       curves.push([pooled, color, '', 2.6], [expected, key + '-prediction', '5 4', 1.8]);
       return { name, pooled: lowestVisibleRate(pooled), expected: lowestVisibleRate(expected) };
@@ -1217,7 +1249,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       '<tr><th scope="row">' + name + '</th><td>' + display(pooled) + '</td><td>' + display(expected) + '</td></tr>').join('');
     byId('batch-results').hidden = false;
     show('batch-status', 'Completed ' + runs.toLocaleString() + ' runs at each of ' + times.length +
-      ' planned intervals, with ' + cycles + ' complete cycles per run and policy.');
+      ' planned intervals, with ' + ageText(horizon) + ' of operation per run for each policy.');
     intervalSelect.innerHTML = times.map((time, index) => '<option value="' + index + '">' + ageText(time) + '</option>').join('');
     intervalSelect.value = String(nearestInterval(read('age')));
     minInput.value = maxInput.value = '';
@@ -1282,19 +1314,19 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       return;
     }
 
-    const { settings, seeds, times, cycles, summaries } = batch;
+    const { settings, seeds, times, horizon, summaries } = batch;
     const index = selection.index;
     const rows = displayed.map(trial => {
       const lifetimeAt = lifetimeDraws(settings, seeds[trial]);
       const histories = policies.map(policy => {
         const events = [];
-        const result = simulateReplacement({ interval: times[index], lifetimeAt, block: policy.block, cycles,
+        const result = simulateReplacement({ interval: times[index], lifetimeAt, block: policy.block, horizon,
           onChange: event => events.push(event) });
         return { policy, ...result, events };
       });
       return { trial, histories };
     });
-    endTime = Math.max(...rows.flatMap(row => row.histories.map(history => history.time)));
+    endTime = horizon;
     byId('batch-sample-grid').innerHTML = rows.map(({ trial, histories }) => {
       const timeline = histories.map(({ policy, time, events }, lane) => {
         const y = 15 + 24 * lane;
@@ -1375,11 +1407,10 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     run.disabled = true;
     byId('batch-results').hidden = true;
     const runs = Number(byId('batch-runs').value);
-    const cycles = Number(byId('batch-cycles').value);
+    const horizon = read('batch-hours');
     const seeds = Uint32Array.from({ length: runs }, () => Math.floor(Math.random() * 4294967296));
     const summaries = Object.fromEntries(policies.map(({ key }) => [key, {
       cost: new Float64Array(times.length),
-      time: new Float64Array(times.length),
       rates: Array.from({ length: times.length }, () => new Float64Array(runs))
     }]));
     let lastYield = performance.now();
@@ -1388,12 +1419,11 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       const lifetimeAt = lifetimeDraws(settings, seeds[trial]);
       for (const [index, interval] of times.entries()) {
         for (const { key, block } of policies) {
-          const { time, failures, scheduled } = simulateReplacement({ interval, lifetimeAt, block, cycles });
+          const { failures, scheduled } = simulateReplacement({ interval, lifetimeAt, block, horizon });
           const cost = failures * failed + scheduled * planned;
           const summary = summaries[key];
           summary.cost[index] += cost;
-          summary.time[index] += time;
-          summary.rates[index][trial] = cost / time;
+          summary.rates[index][trial] = cost / horizon;
         }
       }
       if (performance.now() - lastYield > 30) {
@@ -1405,7 +1435,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     }
     const life = point ? fixedLife(point) : weibull(beta, eta, gamma);
     const expectedAt = comparisonModel(settings, life, end);
-    batch = { times, summaries, settings, seeds, cycles };
+    batch = { times, summaries, settings, seeds, horizon };
     drawBatch(times.map(expectedAt));
     run.disabled = false;
   }
