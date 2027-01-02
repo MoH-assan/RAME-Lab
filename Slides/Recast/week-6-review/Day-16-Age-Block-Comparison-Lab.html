@@ -69,6 +69,12 @@
   .part-metric-values strong{display:block;overflow-wrap:anywhere}
   .policy-line{display:inline-block;width:1.2em;border-top:2px solid;vertical-align:.25em;margin-right:.25em}
   .policy-line.dashed{border-top-style:dashed}
+  .policy-line.dotted{border-top-style:dotted}
+  .running-age-values{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.78rem;font-variant-numeric:tabular-nums}
+  .running-age-values :is(th,td){padding:.12rem .2rem;text-align:right}
+  .running-age-values th:first-child{width:48%;padding-left:0;text-align:left}
+  .running-age-values tbody th{font-weight:500}
+  .running-age-values tbody tr+tr{border-top:1px solid var(--line)}
   .part-life-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;margin:0 0 .2rem;font-size:.78rem}
   .part-life-values dd{margin:0;font-variant-numeric:tabular-nums}
   .part-life-values small{display:block;color:var(--muted)}
@@ -223,11 +229,20 @@
           </div>
           <div class="part-metric">
             <h3>Age of the running part (h)</h3>
-            <svg id="live-running-age" viewBox="0 0 222 104" role="img" aria-label="History of the running part’s age versus elapsed simulation time for each policy"></svg>
-            <p class="part-metric-values">
-              <span class="age"><i class="policy-line" aria-hidden="true"></i>Age <strong id="live-part-age-age"></strong></span>
-              <span class="block"><i class="policy-line dashed" aria-hidden="true"></i>Block <strong id="live-part-age-block"></strong></span>
-            </p>
+            <svg id="live-running-age" viewBox="0 0 222 104" role="img" aria-label="Current part age and running average part age versus elapsed simulation time for each policy"></svg>
+            <p class="part-life-note"><i class="policy-line dotted" aria-hidden="true"></i>Running averages since start</p>
+            <table class="running-age-values" aria-label="Part age, running average age, and fresh MTTF">
+              <thead><tr>
+                <th scope="col">Measure</th>
+                <th scope="col" class="age"><i class="policy-line" aria-hidden="true"></i>Age</th>
+                <th scope="col" class="block"><i class="policy-line dashed" aria-hidden="true"></i>Block</th>
+              </tr></thead>
+              <tbody>
+                <tr><th scope="row">Current age</th><td id="live-part-age-age" class="age"></td><td id="live-part-age-block" class="block"></td></tr>
+                <tr><th scope="row">Running average</th><td id="live-age-average-age" class="age"></td><td id="live-age-average-block" class="block"></td></tr>
+                <tr><th scope="row">Fresh MTTF</th><td id="live-age-mttf-age" class="age"></td><td id="live-age-mttf-block" class="block"></td></tr>
+              </tbody>
+            </table>
           </div>
           <div class="part-metric">
             <h3>Conditional reliability</h3>
@@ -918,7 +933,10 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
           : [[0, life.mean], [life.mean, 0]]
       ]));
       remainingMax = 1.12 * Math.max(...[...remainingCurves.values()].flat().map(([, value]) => value));
-      show('live-fresh-mttf', ageText(laterPart.mean));
+      const freshMttf = ageText(laterPart.mean);
+      show('live-fresh-mttf', freshMttf);
+      show('live-age-mttf-age', freshMttf);
+      show('live-age-mttf-block', freshMttf);
       byId('live-fresh-note').hidden = !scripted;
       scrub.max = endHour;
       const lifetimeAt = scripted ? index => index === 0 ? firstLifetime : laterLifetime
@@ -979,6 +997,24 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       byId('live-' + id).innerHTML = axes + lines.join('') + failureAges.join('') + guides.join('') + labels;
     }
 
+    function averageAgeHistory(changes) {
+      const points = [[0, 0]];
+      let start = 0, completedArea = 0;
+      for (const end of [...changes.map(change => change.time), hour]) {
+        const duration = end - start;
+        const count = Math.ceil(96 * duration / endHour);
+        for (let i = 1; i <= count; i++) {
+          const elapsed = duration * i / count;
+          // A new part starts each segment at age zero, so its age history forms a triangle.
+          const time = start + elapsed;
+          points.push([time, (completedArea + elapsed ** 2 / 2) / time]);
+        }
+        completedArea += duration ** 2 / 2;
+        start = end;
+      }
+      return points;
+    }
+
     function drawPartMetrics() {
       const parts = lanes.map(({ id, label, events }) => {
         const changes = events.filter(event => event.time <= hour);
@@ -1015,10 +1051,15 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
         const atoms = id === 'hazard' ? lives.filter(life => !life.hazard).map(life => life.mean) : [];
         renderPartPlot(id, { max, curves, markers, atoms });
       }
-      const ageCurves = parts.map(({ color, dash, changes, age }) => ({
-        color, dash,
-        points: [[0, 0], ...changes.flatMap(change => [[change.time, change.age], [change.time, 0]]), [hour, age]]
-      }));
+      const ageCurves = parts.flatMap(({ id, color, dash, changes, age }) => {
+        const current = [[0, 0], ...changes.flatMap(change => [[change.time, change.age], [change.time, 0]]), [hour, age]];
+        const average = averageAgeHistory(changes);
+        show('live-age-average-' + id, ageText(average.at(-1)[1]));
+        return [
+          { points: current, color, dash },
+          { points: average, color, dash: ' stroke-dasharray="1 4" stroke-linecap="round"' }
+        ];
+      });
       const ageMarkers = parts.map(({ id: policy, label, age, color }) => ({
         policy, age, at: hour, value: age, color, guide: false,
         reading: label + ' · Part age ' + ageText(age) + ' at hour ' + hourLabel(hour)
