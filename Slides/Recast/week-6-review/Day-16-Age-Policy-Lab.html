@@ -90,6 +90,8 @@
       </fieldset>
       <label for="age"><span>Planned interval <i>t</i><sub>p</sub></span> <output id="age-read" for="age"></output></label>
       <input type="range" id="age" min=".25" max="24" step=".05" value="1.5">
+      <label for="current-age"><span>Current part age <i>a</i></span> <output id="current-age-read" for="current-age"></output></label>
+      <input type="range" id="current-age" min="0" max="1.5" step=".05" value=".5">
       <label class="range-control" for="plot-end">Plot range <select id="plot-end" name="plot-range">
         <option value="6" selected>0–6 h</option><option value="12">0–12 h</option><option value="24">0–24 h</option>
       </select></label>
@@ -99,7 +101,7 @@
       <section class="card" aria-label="Best policy and selected age">
         <p><strong>Best policy</strong> <output id="best" aria-live="polite"></output></p>
         <dl class="selection small">
-          <div><dt>Survival <i>R</i></dt> <dd id="survival"></dd></div>
+          <div><dt>Reach planned age</dt> <dd id="survival"></dd></div>
           <div><dt>Hazard <i>h</i></dt> <dd id="hazard-value"></dd></div>
           <div><dt>Mean cost <i>K</i></dt> <dd id="expected-cost"></dd></div>
           <div><dt>Mean actual cycle <i>D</i></dt> <dd id="expected-time"></dd></div>
@@ -112,7 +114,12 @@
         <section class="card chart"><h2>Cost per operating hour</h2><svg id="cost-plot" role="img" aria-label="Total, scheduled and failure cost rates, compared with run-to-failure"></svg>
           <p class="key"><span style="color:var(--blue)">━ Total</span><span style="color:var(--orange)">╌ Scheduled</span><span style="color:var(--red)">·· Failure</span><span style="color:var(--muted)">– – Run-to-failure</span></p>
         </section>
-        <section class="card chart"><h2>Reliability of a new part</h2><svg id="reliability-plot" role="img" aria-label="Reliability as a function of part age, with the area up to the inspected replacement age shaded"></svg></section>
+        <section class="card chart">
+          <h2>Conditional reliability</h2>
+          <svg id="reliability-plot" role="img" aria-label="Survival probability given that the part has reached its current age" aria-describedby="booking-survival-key"></svg>
+          <p class="key" id="booking-survival-key"><span><b style="color:var(--green)" aria-hidden="true">●</b> Chance of reaching the planned change <strong id="booking-survival"></strong></span></p>
+          <p class="small" id="booking-plot-note" hidden>The booking is beyond the plot range.</p>
+        </section>
         <section class="card chart" id="hazard-panel"><h2>Hazard of a surviving part</h2><svg id="hazard-plot" role="img" aria-label="Hazard as a function of part age"></svg></section>
         <section class="card chart"><h2>Expected cycle cost <i>K</i></h2><svg id="mean-cost-plot" role="img" aria-label="Expected replacement cost per cycle"></svg></section>
         <section class="card chart"><h2>Mean actual cycle time <i>D</i></h2><svg id="time-plot" role="img" aria-label="Mean actual cycle time versus planned age"></svg>
@@ -140,7 +147,7 @@
       <section class="card guide" id="weibull-guide">
         <h2>Explore the effect of Weibull shape</h2>
         <p>Set γ to zero and try β below, at, and above 1. Can a scheduled change beat run-to-failure? Then increase γ and look for a minimum at the location threshold.</p>
-        <p class="small">Dots mark the inspected age. The star marks a visible least-cost age <i>t</i><sub>p</sub><sup>★</sup>. The cost plots show ages from 0.25 h. For β &lt; 1, the hazard rises without bound as age approaches γ from above.</p>
+        <p class="small">The cost-plot dots mark the inspected planned age. The star marks a visible least-cost age <i>t</i><sub>p</sub><sup>★</sup>. The cost plots show ages from 0.25 h. For β &lt; 1, the hazard rises without bound as age approaches γ from above.</p>
         <p class="small">By the renewal reward theorem, the long-run rate is mean cost <i>K</i> divided by mean actual cycle time <i>D</i>. The planned age controls the policy. Early failures can shorten any actual cycle.</p>
         <p class="small">Each map varies its two labelled inputs and holds the other sliders fixed. Hover, tap or use the arrow keys on a focused map to see the corresponding age and cost in both rows.</p>
       </section>
@@ -180,8 +187,9 @@ function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, 
     const failureTime = time + lifetimeAt(failures + scheduled);
     // A booking at the same instant is counted as one scheduled change.
     const failure = failureTime < booking - 1e-10;
-    const change = failure ? failureTime : booking;
-    if (change > horizon) break;
+    const eventTime = failure ? failureTime : booking;
+    if (eventTime > horizon + 1e-10) break;
+    const change = Math.min(eventTime, horizon);
     const nextBooking = block && failure ? booking : Number((change + interval).toFixed(10));
     if (failure) failures++;
     else scheduled++;
@@ -455,6 +463,45 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     lastMapSettings=settings;
   }
 
+  const currentAgeInput = byId('current-age');
+
+  function updateConditionalReliability() {
+    const plannedAge = read('age'), end = Number(byId('plot-end').value);
+    const fixed = byId('life-model').value === 'point';
+    const lifetime = fixed ? read('fixed-lifetime') : null;
+    // Keep the selected part in service. For a fixed life, allow only whole slider steps before failure.
+    currentAgeInput.max = fixed ? Math.min(plannedAge, Number((lifetime - .05).toFixed(2))) : plannedAge;
+    const age = read('current-age');
+    const ageLabel = ageText(age);
+    show('current-age-read', ageLabel);
+    currentAgeInput.setAttribute('aria-valuetext', ageLabel);
+    const wait = Number((plannedAge - age).toFixed(2));
+    let probability, curve;
+    if (fixed) {
+      const remaining = Number((lifetime - age).toFixed(2));
+      curve = [[0, 1], [Math.min(remaining, end), 1]];
+      if (remaining <= end) curve.push([remaining, 0], [end, 0]);
+      probability = Number(plannedAge <= lifetime);
+    } else {
+      const beta = read('beta'), eta = read('eta'), gamma = read('gamma');
+      const cumulativeHazard = t => (Math.max(0, t - gamma) / eta) ** beta;
+      const hazardAtAge = cumulativeHazard(age);
+      const survival = u => Math.exp(hazardAtAge - cumulativeHazard(age + u));
+      probability = survival(wait);
+      curve = sample(0, end, 127, survival);
+      if (wait > 0 && wait < end) {
+        curve.push([wait, probability]);
+        curve.sort((a, b) => a[0] - b[0]);
+      }
+    }
+    plot('reliability-plot', {
+      end, max: 1, percent: true, probe: wait, label: 'Survival probability',
+      horizontal: 'Time from now (h)', curves: [[curve, 'green']], dots: [[probability, 'green']]
+    });
+    show('booking-survival', number(100 * probability, 2) + '%');
+    byId('booking-plot-note').hidden = wait <= end;
+  }
+
   function update() {
     const beta = read('beta'), eta = read('eta'), gamma = read('gamma');
     const planned = read('planned'), failed = read('failed'), age = read('age');
@@ -464,6 +511,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       byId(id).hidden = point;
     }
     byId('fixed-lifetime-fields').hidden = !point;
+    updateConditionalReliability();
     if (point) {
       renderFixedAge(read('fixed-lifetime'), planned, failed, age, Number(byId('plot-end').value));
       showPolicyInputs();
@@ -504,9 +552,6 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       curves: [[data, 'blue'], [sample(tpMin, end, count, scheduledRate), 'orange', '7 4'],
         [sample(tpMin, end, count, failureRate), 'red', '2 4'], [[[tpMin, run], [end, run]], 'muted', '9 4']],
       dots: [[average(age), 'blue'], [scheduledRate(age), 'orange'], [failureRate(age), 'red']], star: best });
-    plot('reliability-plot', { end, max: 1, percent: true, probe: age, label: 'Survival', horizontal:'Part age u (h)',
-      curves: [[sample(0, end, count, life.survival), 'green']], fill: sample(0, Math.min(age, end), count, life.survival),
-      dots: [[life.survival(age), 'green']] });
     plot('hazard-plot', { end, max: hazardMax, probe: age, label: 'Hazard (per h)', horizontal:'Part age u (h)',
       curves: [...beforeGamma, [hazardData, 'purple']], dots: [[rawHazard, 'purple']] });
     plot('mean-cost-plot', { end, max: 1.08 * Math.max(planned, failed), probe: age, label: 'Cost ($/cycle)',
@@ -540,7 +585,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     show('fixed-life-read', ageText(lifetime));
     show('best', policyDescription(best) + ' · ' + rate(best.cost) +
       (planned === failed ? ' · Same cost as run-to-failure.' : '.'));
-    show('survival', life.survival(age) ? '100%' : '0%');
+    show('survival', life.scheduled(age) ? '100%' : '0%');
     show('hazard-value', 'Point mass');
     show('expected-cost', money(cost(age)));
     show('expected-time', ageText(life.duration(age)));
@@ -555,10 +600,6 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
       curves: [[data, 'blue'], [curve(.25, plannedRate), 'orange', '7 4'],
         [curve(.25, failureRate), 'red', '2 4'], [[[.25, run], [end, run]], 'muted', '9 4']],
       dots: [[rateAt(age), 'blue'], [plannedRate(age), 'orange'], [failureRate(age), 'red']], star: best });
-    const survival = [[0, 1], [Math.min(lifetime, end), 1]];
-    if (lifetime <= end) survival.push([lifetime, 0], [end, 0]);
-    plot('reliability-plot', { end, max: 1, percent: true, probe: age, label: 'Survival',
-      horizontal: 'Part age u (h)', curves: [[survival, 'green']], dots: [[life.survival(age), 'green']] });
     plot('mean-cost-plot', { end, max: 1.08 * Math.max(planned, failed), probe: age, label: 'Cost ($/cycle)',
       curves: [[curve(0, cost), 'blue']], dots: [[cost(age), 'blue']] });
     plot('time-plot', { end, max: lifetime * 1.08, probe: age, label: 'Time (h)',
@@ -571,8 +612,12 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(update);
   }
-  byId('inputs').addEventListener('input', queueUpdate);
+  byId('inputs').addEventListener('input', event => {
+    if (event.target === currentAgeInput) updateConditionalReliability();
+    else queueUpdate();
+  });
   byId('inputs').addEventListener('reset', () => {
+    currentAgeInput.max = byId('age').defaultValue;
     for (const pair of mapPairs) pair.inspected=undefined;
     lastMapSettings=undefined;
     queueUpdate();
