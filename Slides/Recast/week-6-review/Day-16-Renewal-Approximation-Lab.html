@@ -158,9 +158,9 @@ function weibullLifetimeAt({ beta, eta, gamma }, uniform) {
   return gamma + eta * (-Math.log1p(-uniform)) ** (1 / beta);
 }
 
-function newLifetimeDraws(settings) {
+function newLifetimeDraws(settings, uniform = Math.random) {
   const values = [];
-  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, Math.random()));
+  return index => values[index] ??= weibullLifetimeAt(settings, Math.max(Number.EPSILON, uniform()));
 }
 
 function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, cycles = Infinity, onChange }) {
@@ -171,8 +171,9 @@ function simulateReplacement({ interval, lifetimeAt, block, horizon = Infinity, 
     const failureTime = time + lifetimeAt(failures + scheduled);
     // A booking at the same instant is counted as one scheduled change.
     const failure = failureTime < booking - 1e-10;
-    const change = failure ? failureTime : booking;
-    if (change > horizon) break;
+    const eventTime = failure ? failureTime : booking;
+    if (eventTime > horizon + 1e-10) break;
+    const change = Math.min(eventTime, horizon);
     const nextBooking = block && failure ? booking : Number((change + interval).toFixed(10));
     if (failure) failures++;
     else scheduled++;
