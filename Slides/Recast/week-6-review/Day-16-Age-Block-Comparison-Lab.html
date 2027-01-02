@@ -16,6 +16,7 @@
   a{color:var(--blue)}
   .links,.key{display:flex;flex-wrap:wrap;gap:.25rem .9rem}
   .layout,.comparison,.results,.plot-grid{display:grid;gap:.85rem;min-width:0}
+  #analytical-details[hidden]{display:none}
   .layout{margin-top:1rem;align-items:start}
   .card{min-width:0;padding:clamp(.8rem,1.3vw,1.15rem);background:#fff;border:1px solid var(--line);border-radius:.65rem}
   fieldset{border:0;padding:0;margin:0 0 1rem;min-width:0}
@@ -131,9 +132,9 @@
   .batch-sample{min-width:0;border:1px solid var(--line);border-radius:.45rem;padding:.65rem .75rem}
   .batch-sample p{margin:0;overflow-wrap:anywhere}
   .batch-sample-outcomes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
-  .batch-sample svg{max-height:7rem}
+  .batch-run-timeline{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45rem}
+  .batch-run-lanes{display:grid;grid-template-rows:repeat(2,24px);align-items:center;padding-top:3px;font-size:.8rem;font-weight:650}
   .batch-pager{display:flex;flex-wrap:wrap;gap:.4rem .65rem;align-items:center;margin-top:.65rem}
-  @media(min-width:68rem){.batch-sample-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .timeline-tables .compare-table{margin:0}
   .timeline-history thead th:nth-child(2){width:22%}
   .timeline-tables .compare-table tbody th{font-weight:500}
@@ -158,6 +159,7 @@
   <nav class="links small" aria-label="Related labs and slides">
     <a href="#replacement-timeline">Single simulation</a>
     <a href="#batch-simulation">Batch simulation</a>
+    <a href="#analytical-comparison">Analytical comparison</a>
     <a href="Day-16-Age-Policy-Lab.html">Age replacement lab</a>
     <a href="Day-16-Block-Cost-Lab.html">Block replacement lab</a>
     <a href="Week-6-Day-16-Stochastic-Component-Replacement-Review.pdf#page=5">Animation instructions</a>
@@ -372,7 +374,7 @@
           </section>
         </div>
       </section>
-      <section class="card" aria-labelledby="compare-heading">
+      <section class="card" id="analytical-comparison" aria-labelledby="compare-heading">
         <h2 id="compare-heading">Cost per operating hour</h2>
         <div class="comparison">
           <div>
@@ -404,6 +406,7 @@
           </div>
         </div>
       </section>
+      <div class="results" id="analytical-details" hidden>
       <section class="card" id="cost-difference" aria-labelledby="cost-difference-heading">
         <h2 id="cost-difference-heading">Difference in cost per operating hour</h2>
         <div class="comparison">
@@ -495,6 +498,7 @@
           <p class="small"><strong>Try it.</strong> Set γ to zero and move β below, to, and above 1. Compare the hazard and failure-cost curves. Does your choice at the same interval agree with your choice after optimizing each policy?</p>
         </div>
       </section>
+      </div>
     </div>
   </div>
 </main>
@@ -1235,6 +1239,20 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     });
     configureRun();
     new ResizeObserver(drawTimeline).observe(chart);
+
+    const analyticalDetails = byId('analytical-details');
+    function showComparisonView() {
+      const target = byId(window.location.hash.slice(1));
+      const analytical = target === byId('analytical-comparison') || Boolean(target?.closest('#analytical-details'));
+      const viewChanged = analytical === analyticalDetails.hidden;
+      byId('replacement-timeline').hidden = analytical;
+      byId('batch-simulation').hidden = analytical;
+      analyticalDetails.hidden = !analytical;
+      if (analytical) pause();
+      if (viewChanged && target) target.scrollIntoView();
+    }
+    window.addEventListener('hashchange', showComparisonView);
+    showComparisonView();
   }
 </script>
 <script>
@@ -1253,8 +1271,8 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     { name: 'Age', key: 'age', color: 'blue', block: false },
     { name: 'Block', key: 'block', color: 'orange', block: true }
   ];
-  const pageSize = 4;
-  const historyStart = 43, historyEnd = 305;
+  const pageSize = 5;
+  const historyStart = 1, historyEnd = 97;
   let currentRun = 0;
   let batch, geometry, selection, brush, historyTimer;
   let page = 0, matches = [], displayed = [], elapsed = 0, endTime = 0;
@@ -1361,7 +1379,7 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
   }
 
   function historyX(time) {
-    return historyStart + (historyEnd - historyStart) * time / endTime;
+    return historyStart + (historyEnd - historyStart) * time / endTime + '%';
   }
 
   function renderHistoryPage() {
@@ -1391,27 +1409,27 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     byId('batch-sample-grid').innerHTML = rows.map(({ trial, histories }) => {
       const timeline = histories.map(({ policy, time, events }, lane) => {
         const y = 15 + 24 * lane;
-        const line = 'M' + historyStart + ' ' + y + 'H' + historyX(time);
-        const crosses = events.filter(event => event.failure).map(event => {
+        const line = '<line x1="' + historyX(0) + '" x2="' + historyX(time) + '" y1="' + y + '" y2="' + y + '" stroke-width="2"';
+        const changes = events.map(event => {
           const x = historyX(event.time);
-          return 'M' + (x - 2) + ' ' + (y - 2) + 'l4 4m0 -4l-4 4';
+          return event.failure
+            ? '<use href="#batch-failure-' + trial + '" x="' + x + '" y="' + y + '"/>'
+            : '<circle cx="' + x + '" cy="' + y + '" r="3.3" fill="var(--orange)" stroke="white" stroke-width="1"/>';
         }).join('');
-        const scheduled = events.filter(event => !event.failure).map(event =>
-          '<circle cx="' + historyX(event.time) + '" cy="' + y + '" r="2" fill="var(--orange)"/>').join('');
-        return '<text x="2" y="' + (y + 4) + '" style="font-size:11px;fill:var(--' + policy.color + ')">' + policy.name +
-          '</text><path d="' + line + '" stroke="var(--line)" stroke-width="2"/><g clip-path="url(#batch-history-' +
-          trial + ')"><path d="' + line + '" stroke="var(--' + policy.color + ')" stroke-width="2"/><path d="' +
-          crosses + '" fill="none" stroke="var(--failure)" stroke-width="1.3"/>' + scheduled + '</g>';
+        return line + ' stroke="var(--line)"/><g clip-path="url(#batch-history-' + trial + ')">' +
+          line + ' stroke="var(--' + policy.color + ')"/>' + changes + '</g>';
       }).join('');
       const outcomes = histories.map(({ policy, time, failures, scheduled }) =>
         '<div><p><strong class="' + policy.key + '">' + policy.name + ' ' + rate(summaries[policy.key].rates[index][trial]) +
         '</strong> over ' + ageText(time) + '</p><p class="small">' + failures + ' failures · ' + scheduled + ' scheduled</p></div>').join('');
       return '<article class="batch-sample"><h4>Run ' + (trial + 1) + '</h4>' +
-        '<svg viewBox="0 0 320 68" role="img" aria-label="Age and block replacement timeline for run ' + (trial + 1) +
-        '"><defs><clipPath id="batch-history-' + trial + '"><rect class="batch-history-reveal" x="0" y="0" width="0" height="55"/></clipPath></defs>' +
-        timeline + '<path class="batch-history-cursor" stroke="var(--muted)" stroke-dasharray="2 2"/>' +
-        '<text x="' + historyStart + '" y="62" style="font-size:10px">0</text><text x="' + historyEnd +
-        '" y="62" text-anchor="end" style="font-size:10px">' + ageText(endTime) + '</text></svg>' +
+        '<div class="batch-run-timeline"><div class="batch-run-lanes" aria-hidden="true"><span class="age">Age</span><span class="block">Block</span></div>' +
+        '<svg height="65" role="img" aria-label="Age and block replacement timeline for run ' + (trial + 1) +
+        '"><defs><clipPath id="batch-history-' + trial + '"><rect class="batch-history-reveal" x="0" y="0" width="0" height="55"/></clipPath>' +
+        '<path id="batch-failure-' + trial + '" d="M-3.2 -3.2l6.4 6.4m0 -6.4l-6.4 6.4" fill="none" stroke="var(--failure)" stroke-width="1.7"/></defs>' +
+        timeline + '<line class="batch-history-cursor" y1="4" y2="49" stroke="var(--muted)" stroke-dasharray="2 2"/>' +
+        '<text x="' + historyX(0) + '" y="61">0</text><text x="' + historyX(endTime) +
+        '" y="61" text-anchor="end">' + ageText(endTime) + '</text></svg></div>' +
         '<div class="batch-sample-outcomes">' + outcomes + '</div></article>';
     }).join('');
     historyClock.max = endTime;
@@ -1426,8 +1444,11 @@ function plot(id, { start = 0, end, min = 0, max, probe, label, curves, dots, fi
     historyClock.value = time;
     show('batch-history-time', ageText(time));
     const x = historyX(time);
-    for (const reveal of byId('batch-sample-grid').querySelectorAll('.batch-history-reveal')) reveal.setAttribute('width', x + 2);
-    for (const cursor of byId('batch-sample-grid').querySelectorAll('.batch-history-cursor')) cursor.setAttribute('d', 'M' + x + ' 4V49');
+    for (const reveal of byId('batch-sample-grid').querySelectorAll('.batch-history-reveal')) reveal.style.width = 'calc(' + x + ' + 4px)';
+    for (const cursor of byId('batch-sample-grid').querySelectorAll('.batch-history-cursor')) {
+      cursor.setAttribute('x1', x);
+      cursor.setAttribute('x2', x);
+    }
   }
 
   function chartPosition(event) {
